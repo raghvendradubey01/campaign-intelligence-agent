@@ -140,13 +140,23 @@ class EvidenceEngine:
                 else:
                     has_pending_outcome = True
 
+            objective = self.request.get("objective")
             if outcome_evidence:
-                primary_status = "confirmed"
-                primary_value = (spend / confirmed_count) if confirmed_count > 0 else None
-                primary_name = "cost_per_outcome"
-                primary_unit = "USD"
-                if confirmed_count == 0:
-                    primary_status = "confirmed"
+                primary_status = "partial_window" if has_pending_outcome else "confirmed"
+                if objective == "max_confirmed_outcomes":
+                    primary_value = float(confirmed_count)
+                    primary_name, primary_unit = "confirmed_outcomes", "count"
+                elif objective == "net_value":
+                    try:
+                        unit_value = float(self.request.get("outcome_value_usd") or 0)
+                        incentive = float(self.request.get("incentive_cost_usd") or 0)
+                        primary_value = confirmed_count * (unit_value - incentive) - spend
+                    except (TypeError, ValueError):
+                        primary_value = None
+                    primary_name, primary_unit = "net_value", "USD"
+                else:
+                    primary_value = (spend / confirmed_count) if confirmed_count > 0 else None
+                    primary_name, primary_unit = "cost_per_outcome", "USD"
             elif has_pending_outcome:
                 primary_status, primary_value = "pending", None
                 primary_name, primary_unit = "cost_per_outcome", "USD"
@@ -173,7 +183,7 @@ class EvidenceEngine:
 
             if secondary_evidence and denominator > 0:
                 secondary_value = numerator / denominator * 100.0
-                secondary_status = "confirmed"
+                secondary_status = "partial_window" if pending_secondary else "confirmed"
             elif pending_secondary:
                 secondary_value, secondary_status = None, "pending"
             else:
