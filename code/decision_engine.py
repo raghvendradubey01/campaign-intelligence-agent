@@ -11,6 +11,7 @@ from typing import Any
 from constraint_engine import AllocationLedger, ConstraintEngine
 from evidence_engine import EvidenceEngine
 from comparison_engine import ComparisonEngine
+from creative_engine import CreativeEngine
 
 
 class DecisionEngine:
@@ -20,6 +21,7 @@ class DecisionEngine:
         self.metrics = EvidenceEngine(evidence, request).reconstruct()
         self.constraints = ConstraintEngine(evidence, request["as_of"])
         self.comparison_analysis = ComparisonEngine(evidence, request).analyze()
+        self.creative_analysis = CreativeEngine(evidence, request).recommend()
 
     def _secondary_passes(self, item: dict[str, Any]) -> bool:
         secondary_name = self.request.get("secondary_metric")
@@ -88,7 +90,7 @@ class DecisionEngine:
 
         decision_metrics = []
         evidence_refs_by_id: dict[str, str] = {}
-        for ref in self.comparison_analysis["evidence_refs"]:
+        for ref in self.comparison_analysis["evidence_refs"] + self.creative_analysis["evidence_refs"]:
             evidence_refs_by_id[ref["source_id"]] = ref["detail"]
         for item in candidates:
             evidence_refs_by_id[item["scope_id"]] = "Scope eligibility and published spend cap."
@@ -141,8 +143,8 @@ class DecisionEngine:
             "allocations": allocations,
             "unallocated_budget_usd": round(ledger.remaining_budget, 2),
             "decision_metrics": decision_metrics,
-            "creative_recommendations": [],
-            "comparisons": self.comparison_analysis["comparisons"],
+            "creative_recommendations": self.creative_analysis["recommendations"],
+            "comparisons": self.comparison_analysis["comparisons"] + self.creative_analysis["comparisons"],
             "evidence_refs": [
                 {"source_id": source_id, "detail": detail}
                 for source_id, detail in sorted(evidence_refs_by_id.items())
