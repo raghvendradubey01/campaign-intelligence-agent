@@ -192,7 +192,7 @@ class EvidenceEngine:
                 if report is None:
                     missing_secondary_report = True
                     continue
-                if _on_or_before(report.get("settles_on"), self.cutoff):
+                if _settled_by_cutoff(report, self.cutoff):
                     numerator += float(report.get("numerator") or 0)
                     denominator += float(report.get("denominator") or 0)
                     secondary_evidence.append(str(report.get("report_id")))
