@@ -144,6 +144,31 @@ class ComparisonEngineTests(unittest.TestCase):
         self.assertIn("refill", finding)
         self.assertTrue(any(ref["source_id"] == "refill" for ref in result["evidence_refs"]))
 
+    def test_reference_extract_with_only_funnel_event_is_not_a_benchmark(self):
+        request = {
+            "as_of": "2026-04-11", "objective": "cost_per_outcome",
+            "success_event": "first_confirmed_two_channel_cross_post",
+            "secondary_metric": "publication_failure_rate",
+            "question": "Use delivery_1963 as the reference extract for this review.",
+        }
+        evidence = {
+            "deliveries": [
+                {"delivery_id": "delivery_1963", "ad_id": "ad_61",
+                 "delivery_date": "2026-03-11", "spend_usd": 50},
+            ],
+            "ab_tests": [],
+            "outcomes": [
+                {"report_id": "clicks", "delivery_id": "delivery_1963", "event": "outbound_click",
+                 "stage": "funnel", "count": 1415, "reported_on": "2026-03-11", "settles_on": None},
+            ],
+            "secondary_reports": [],
+        }
+        result = ComparisonEngine(evidence, request).analyze()
+        benchmark = result["comparisons"][0]
+        self.assertEqual(benchmark["status"], "not_comparable")
+        self.assertIn("Do not substitute funnel clicks", benchmark["finding"])
+        self.assertTrue(any(ref["source_id"] == "clicks" for ref in result["evidence_refs"]))
+
     def test_comparison_published_after_cutoff_is_ignored(self):
         request = {
             "as_of": "2026-07-12",
