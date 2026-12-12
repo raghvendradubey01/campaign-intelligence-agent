@@ -169,6 +169,32 @@ class ComparisonEngineTests(unittest.TestCase):
         self.assertIn("Do not substitute funnel clicks", benchmark["finding"])
         self.assertTrue(any(ref["source_id"] == "clicks" for ref in result["evidence_refs"]))
 
+    def test_signed_two_arm_quote_prices_test_and_checks_result_date(self):
+        request = {
+            "as_of": "2026-01-27",
+            "question": "Use the signed quote to decide whether both arms can report by January 31.",
+        }
+        reason = (
+            "Signed placement clearance. The separate New York test slot is January 28. "
+            "The agreed media floor is $22 for each arm and the experiment readout setup is $6 once. "
+            "Each arm must book 15 distinct eligible recipients, with 34 available per arm in total "
+            "and 18 assigned per arm per day. Allow two days after delivery for fulfillment and "
+            "eligibility reports. Compute the result date by adding full delivery days and then full "
+            "review days to the start date. The start date is day zero."
+        )
+        evidence = {
+            "deliveries": [], "ab_tests": [], "outcomes": [], "secondary_reports": [],
+            "limits": [{"limit_id": "signed-quote", "effective_on": "2026-01-26",
+                        "reported_on": "2026-01-26", "reason": reason}],
+        }
+        result = ComparisonEngine(evidence, request).analyze()
+        proposed = result["comparisons"][0]
+        self.assertEqual(proposed["status"], "proposed")
+        self.assertIn("USD 50.00", proposed["decision_rule"])
+        self.assertIn("expected result 2026-01-31", proposed["decision_rule"])
+        self.assertIn("feasible", proposed["decision_rule"])
+        self.assertTrue(any(ref["source_id"] == "signed-quote" for ref in result["evidence_refs"]))
+
     def test_comparison_published_after_cutoff_is_ignored(self):
         request = {
             "as_of": "2026-07-12",
