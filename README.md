@@ -18,8 +18,8 @@ py scripts/inspect_data.py
 py scripts/deep_diagnose.py
 py -m unittest discover -s tests -v
 py code/main.py --inspect-case case_01
-py code/main.py --build-baseline
-py code/evaluation/main.py baseline_output.csv
+py code/main.py --build-baseline --sample-only
+py code/evaluation/main.py baseline_sample_output.csv --sample
 ```
 
 The bootstrap downloads the official public starter repository into `starter/` and preserves its files. It does not modify the dataset. The `starter/` directory is ignored by Git because it is the upstream challenge pack, not solution source.
@@ -62,4 +62,4 @@ py -m unittest discover -s tests -v
 py code/main.py --inspect-case case_01
 ```
 
-The case inspection command prints a diagnostic evidence and active-spend-limit summary. `--build-baseline` creates a clearly labelled `baseline_output.csv` for review, not for submission. Run `py code/evaluation/main.py baseline_output.csv` to audit its arithmetic, eligibility, caps, and funded evidence. Do not submit the current development build as a completed solution.
+The case inspection command prints a diagnostic evidence and active-spend-limit summary. First run the 37 published samples with `py code/main.py --build-baseline --sample-only`, then audit them using `py code/evaluation/main.py baseline_sample_output.csv --sample`. If the sample run is reviewed, the 500-request diagnostic run is `py code/main.py --build-baseline`, followed by `py code/evaluation/main.py baseline_output.csv`. These baseline files are for review, not submission. Do not submit the current development build as a completed solution.
