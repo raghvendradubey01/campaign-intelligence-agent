@@ -105,9 +105,10 @@ class CampaignData:
         if scope_ids:
             placeholders = ",".join("?" for _ in scope_ids)
             limits = self.rows("limits", "ad_limits", f"scope_id IN ({placeholders})", tuple(scope_ids))
-        tests = self.rows("ab_tests", "ab_tests") if delivery_ids else []
-        delivery_set = set(delivery_ids)
-        tests = [t for t in tests if t.get("delivery_id") in delivery_set]
+        tests: list[dict[str, Any]] = []
+        if delivery_ids:
+            placeholders = ",".join("?" for _ in delivery_ids)
+            tests = self.rows("ab_tests", "ab_tests", f"delivery_id IN ({placeholders})", tuple(delivery_ids))
         return {
             "brief": self.brief(request["campaign_id"]),
             "scopes": scopes,
