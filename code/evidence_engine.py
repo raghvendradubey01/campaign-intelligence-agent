@@ -130,10 +130,12 @@ class EvidenceEngine:
             confirmed_count = 0
             settled_spend = 0.0
             has_pending_outcome = False
+            missing_outcome_report = False
             outcome_evidence: list[str] = []
             for delivery in group:
                 report = outcome_by_delivery.get(delivery["delivery_id"])
                 if report is None:
+                    missing_outcome_report = True
                     continue
                 if _on_or_before(report.get("settles_on"), self.cutoff):
                     confirmed_count += int(report.get("count") or 0)
@@ -150,7 +152,7 @@ class EvidenceEngine:
             else:
                 primary_name, primary_unit = "cost_per_outcome", "USD"
             if outcome_evidence:
-                primary_status = "partial_window" if has_pending_outcome else "confirmed"
+                primary_status = "partial_window" if (has_pending_outcome or missing_outcome_report) else "confirmed"
                 if objective == "max_confirmed_outcomes":
                     primary_value = float(confirmed_count)
                 elif objective == "net_value":
@@ -173,10 +175,12 @@ class EvidenceEngine:
             numerator = denominator = 0.0
             secondary_evidence: list[str] = []
             pending_secondary = False
+            missing_secondary_report = False
             window_days: set[int] = set()
             for delivery in group:
                 report = secondary_by_delivery.get(delivery["delivery_id"])
                 if report is None:
+                    missing_secondary_report = True
                     continue
                 if _on_or_before(report.get("settles_on"), self.cutoff):
                     numerator += float(report.get("numerator") or 0)
@@ -192,7 +196,7 @@ class EvidenceEngine:
                 secondary_value, secondary_status = None, "unavailable"
             elif secondary_evidence and denominator > 0:
                 secondary_value = numerator / denominator * 100.0
-                secondary_status = "partial_window" if pending_secondary else "confirmed"
+                secondary_status = "partial_window" if (pending_secondary or missing_secondary_report) else "confirmed"
             elif pending_secondary:
                 secondary_value, secondary_status = None, "pending"
             else:
