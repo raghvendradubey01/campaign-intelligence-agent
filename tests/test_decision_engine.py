@@ -60,6 +60,29 @@ class DecisionEngineTests(unittest.TestCase):
         self.assertEqual(plan["unallocated_budget_usd"], 30.0)
         self.assertEqual(plan["diagnostics"]["ranked_candidate_count"], 1)
 
+    def test_explicit_minimum_confirmed_outcomes_gate_blocks_small_cohorts(self):
+        request = {
+            "case_id": "case_minimum", "as_of": "2026-12-10", "budget_usd": "50",
+            "objective": "cost_per_outcome", "success_event": "purchase",
+            "secondary_metric": "return_rate", "secondary_operator": "<=", "secondary_limit_pct": "10",
+            "question": "Require at least 9 confirmed outcomes before funding an unproven option.",
+        }
+        evidence = {
+            "scopes": [{"scope_id": "s", "eligible": 1, "max_spend_usd": 50}],
+            "ads": [{"ad_id": "ad_1"}],
+            "deliveries": [{"delivery_id": "d", "scope_id": "s", "ad_id": "ad_1",
+                            "delivery_date": "2026-12-01", "spend_usd": 40}],
+            "outcomes": [{"report_id": "o", "delivery_id": "d", "event": "purchase", "stage": "outcome",
+                          "count": 8, "reported_on": "2026-12-08", "settles_on": "2026-12-09"}],
+            "secondary_reports": [{"report_id": "s1", "delivery_id": "d", "metric": "return_rate",
+                                   "numerator": 1, "denominator": 20, "window_days": 3,
+                                   "reported_on": "2026-12-08", "settles_on": "2026-12-09"}],
+            "limits": [],
+        }
+        plan = DecisionEngine(evidence, request).recommend()
+        self.assertEqual(plan["allocations"], [])
+        self.assertEqual(plan["unallocated_budget_usd"], 50.0)
+
     def test_signed_per_unit_contribution_is_ad_specific(self):
         request = {
             "case_id": "case_signed", "as_of": "2026-12-16", "budget_usd": "125",
