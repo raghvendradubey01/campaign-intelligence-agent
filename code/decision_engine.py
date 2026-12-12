@@ -141,6 +141,16 @@ class DecisionEngine:
                 evidence_refs_by_id[source_id] = "Secondary-metric report and reviewed cohort counts."
             for source_id in item["evidence"]["delivery_ids"]:
                 evidence_refs_by_id[source_id] = "Historical delivery, placement, and observed spend."
+            for shared_cap in item["limits"].get("shared_caps", []):
+                evidence_refs_by_id[self.request["case_id"]] = (
+                    f'Client request states a shared cap of USD {shared_cap["max_spend_usd"]:.2f} '
+                    f'for {", ".join(shared_cap["ad_ids"])}, effective {shared_cap["effective_on"]}.'
+                )
+        if self.signed_unit_contributions:
+            evidence_refs_by_id[self.request["case_id"]] = (
+                "Client request supplies signed per-qualifying-unit contribution terms; "
+                "the effective terms were applied by ad variant."
+            )
         for item in candidates:
             decision_metrics.append({
                 "ad_variant_id": item["ad_variant_id"],
