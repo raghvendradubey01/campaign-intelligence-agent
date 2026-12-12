@@ -65,10 +65,15 @@ def inspect_case(case_id: str) -> int:
     return 0
 
 
-def build_baseline(output_path: Path) -> int:
+def build_baseline(output_path: Path, sample_only: bool = False) -> int:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with CampaignData() as store:
-        requests = store.requests()
+        if sample_only:
+            sample_path = DATA_DIR / "sample_marketing_requests.csv"
+            with sample_path.open("r", encoding="utf-8-sig", newline="") as sample_file:
+                requests = list(csv.DictReader(sample_file))
+        else:
+            requests = store.requests()
         with output_path.open("w", encoding="utf-8", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=OUTPUT_FIELDS, lineterminator="\n")
             writer.writeheader()
@@ -97,9 +102,11 @@ def main() -> int:
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--inspect-case", help="Inspect one case, e.g. case_01")
     group.add_argument("--build-baseline", action="store_true",
-                       help="Build a diagnostic baseline CSV for all requests")
-    parser.add_argument("--baseline-path", default=str(ROOT / "baseline_output.csv"),
-                        help="Diagnostic CSV path (default: baseline_output.csv)")
+                       help="Build a diagnostic baseline CSV")
+    parser.add_argument("--sample-only", action="store_true",
+                        help="With --build-baseline, run only the 37 published sample requests")
+    parser.add_argument("--baseline-path", default=None,
+                        help="Diagnostic CSV path (default depends on sample/full run)")
     args = parser.parse_args()
 
     requests_path = DATA_DIR / "marketing_requests.csv"
@@ -111,7 +118,14 @@ def main() -> int:
     if args.inspect_case:
         return inspect_case(args.inspect_case)
     if args.build_baseline:
-        return build_baseline(Path(args.baseline_path))
+        if args.sample_only:
+            default_path = ROOT / "baseline_sample_output.csv"
+        else:
+            default_path = ROOT / "baseline_output.csv"
+        return build_baseline(Path(args.baseline_path) if args.baseline_path else default_path,
+                              sample_only=args.sample_only)
+    if args.sample_only:
+        parser.error("--sample-only requires --build-baseline")
 
     with CampaignData() as store:
         requests = store.requests()
@@ -120,7 +134,8 @@ def main() -> int:
     print("Cutoff-aware evidence, spend constraints, objective ranking, and A/B analysis are available.")
     print("Run unit tests: py -m unittest discover -s tests -v")
     print("Inspect a case: py code/main.py --inspect-case case_01")
-    print("Build diagnostic baseline: py code/main.py --build-baseline")
+    print("Build 37-case sample baseline: py code/main.py --build-baseline --sample-only")
+    print("Build all 500 diagnostic cases: py code/main.py --build-baseline")
     print("No final output.csv generated: campaign-specific rules and creative proposals are still in development.")
     return 0
 
