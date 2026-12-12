@@ -38,7 +38,7 @@ def inspect_case(case_id: str) -> int:
             return 2
         evidence = store.case_evidence(request)
         metrics = EvidenceEngine(evidence, request).reconstruct()
-        constraints = ConstraintEngine(evidence, request.get("as_of"))
+        constraints = ConstraintEngine(evidence, request.get("as_of"), request)
 
     summary = {
         "case_id": case_id,
@@ -130,7 +130,7 @@ def main() -> int:
         with CampaignData() as store:
             evidence = store.case_evidence(request)
         metrics = EvidenceEngine(evidence, request).reconstruct()
-        constraints = ConstraintEngine(evidence, request.get("as_of"))
+        constraints = ConstraintEngine(evidence, request.get("as_of"), request)
         summary = {
             "case_id": args.inspect_sample_case,
             "as_of": request.get("as_of"),
