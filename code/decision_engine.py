@@ -25,6 +25,11 @@ class DecisionEngine:
         self.signed_unit_contributions = self._parse_signed_unit_contributions(
             request.get("question", ""), request.get("as_of", "")
         )
+        threshold_match = re.search(
+            r"require at least (\d+) confirmed outcomes before funding",
+            str(request.get("question") or ""), re.IGNORECASE,
+        )
+        self.minimum_confirmed_outcomes = int(threshold_match.group(1)) if threshold_match else None
         self.comparison_analysis = ComparisonEngine(evidence, request).analyze()
         self.creative_analysis = CreativeEngine(evidence, request).recommend()
 
@@ -61,6 +66,10 @@ class DecisionEngine:
         primary = item["primary"]
         if primary.get("status") != "confirmed" or not self._secondary_passes(item):
             return None
+        if self.minimum_confirmed_outcomes is not None:
+            confirmed = primary.get("confirmed_outcomes")
+            if confirmed is None or float(confirmed) < self.minimum_confirmed_outcomes:
+                return None
         spend = float(item.get("spend_for_primary_usd") or 0)
         if spend <= 0:
             return None
@@ -188,6 +197,8 @@ class DecisionEngine:
             ]
             if signed_terms:
                 rationale += " Signed contribution terms applied (already net of returns/credits): " + "; ".join(signed_terms) + "."
+            if self.minimum_confirmed_outcomes is not None:
+                rationale += f" Funding gate applied: at least {self.minimum_confirmed_outcomes} confirmed qualifying outcomes are required."
         else:
             rationale = (
                 "No placement had both settled qualifying-outcome evidence and a confirmed "
