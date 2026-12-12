@@ -21,8 +21,9 @@ from output_validator import validate
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "starter" / "dataset"
-OUTPUT = ROOT / "output.csv"
-REPORT = Path(__file__).resolve().parent / "evaluation.md"
+OUTPUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "output.csv"
+REPORT_NAME = "baseline_evaluation.md" if OUTPUT.name.startswith("baseline") else "evaluation.md"
+REPORT = Path(__file__).resolve().parent / REPORT_NAME
 
 
 def _json_array(row: dict[str, str], column: str) -> list[dict[str, Any]]:
