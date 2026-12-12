@@ -183,6 +183,33 @@ class DecisionEngine:
                 },
             })
 
+        comparisons = self.comparison_analysis["comparisons"] + self.creative_analysis["comparisons"]
+        reserved_test_budget = 0.0
+        rollout_allocated = round(sum(float(a["allocation_usd"]) for a in allocations), 2)
+        for comparison in comparisons:
+            rule = str(comparison.get("decision_rule") or "")
+            if comparison.get("status") != "proposed" or not rule.startswith("Two-arm test estimate:"):
+                continue
+            cost_match = re.search(r"= USD ([\d,.]+)", rule)
+            if not cost_match:
+                continue
+            test_cost = float(cost_match.group(1).replace(",", ""))
+            schedule_feasible = rule.endswith(": feasible.")
+            if schedule_feasible and test_cost <= ledger.remaining_budget:
+                reserved_test_budget = test_cost
+                comparison["decision_rule"] += (
+                    f" Budget check: current rollout allocations USD {rollout_allocated:.2f}; "
+                    f"reserve USD {test_cost:.2f} for this test; combined commitments "
+                    f"USD {rollout_allocated + test_cost:.2f} of USD {budget:.2f}, leaving "
+                    f"USD {ledger.remaining_budget - test_cost:.2f} unallocated."
+                )
+            else:
+                comparison["decision_rule"] += (
+                    f" Budget check: test reserve USD {test_cost:.2f} is not available after "
+                    f"current rollout allocations; no test budget has been reserved."
+                )
+
+        unallocated_after_reserve = round(ledger.remaining_budget - reserved_test_budget, 2)
         funded = [f'{a["ad_variant_id"]} in {a["scope"]["scope_id"]} (USD {a["allocation_usd"]:.2f})'
                   for a in allocations]
         if funded:
@@ -206,12 +233,14 @@ class DecisionEngine:
                 "the budget remains unallocated."
             )
 
+        if reserved_test_budget:
+            rationale += f" Reserved USD {reserved_test_budget:.2f} for the feasible signed two-arm test."
         return {
             "allocations": allocations,
-            "unallocated_budget_usd": round(ledger.remaining_budget, 2),
+            "unallocated_budget_usd": unallocated_after_reserve,
             "decision_metrics": decision_metrics,
             "creative_recommendations": self.creative_analysis["recommendations"],
-            "comparisons": self.comparison_analysis["comparisons"] + self.creative_analysis["comparisons"],
+            "comparisons": comparisons,
             "evidence_refs": [
                 {"source_id": source_id, "detail": detail}
                 for source_id, detail in sorted(evidence_refs_by_id.items())
@@ -221,6 +250,7 @@ class DecisionEngine:
                 "candidate_count": len(candidates),
                 "ranked_candidate_count": len(ranked),
                 "funded_candidate_count": len(allocations),
+                "reserved_test_budget_usd": reserved_test_budget,
                 "policy": "generic_baseline",
                 "requires_campaign_specific_review": True,
             },
