@@ -55,7 +55,8 @@ def validate(path: Path, expected_cases: set[str] | None = None) -> list[str]:
                     amount = float(item["allocation_usd"])
                     if not math.isfinite(amount) or amount < 0:
                         raise ValueError("allocation_usd must be finite and non-negative")
-                    if not item.get("ad_variant_id") or not item.get("scope", {}).get("scope_id"):
+                    scope = item.get("scope") or {}
+                    if not item.get("ad_variant_id") or not scope.get("scope_id"):
                         raise ValueError("allocation requires ad_variant_id and scope.scope_id")
                     total += amount
                 # Budget reconciliation needs the original request budget; checked by evaluator.
