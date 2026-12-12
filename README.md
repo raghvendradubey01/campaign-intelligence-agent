@@ -38,7 +38,8 @@ Every decision must use the request's `as_of` cutoff, eligible scopes, ad/scope 
 - **Constraint layer:** `code/constraint_engine.py` applies only limits published and effective by `as_of`, blocks zero remaining capacity, and maintains shared scope and ad/scope spend caps through an allocation ledger. Signed terms and campaign-specific booking rules still need dedicated handlers.
 - **Decision layer:** `code/decision_engine.py` contains a conservative generic ranking/allocation baseline. It is not yet the final campaign-aware planner.
 - **Comparison layer:** `code/comparison_engine.py` reconstructs completed A/B arms from delivery-linked reports using the same cutoff and settlement rules. It avoids attributing multi-variable tests to one isolated creative element.
-- **Explanation layer:** evidence references and completed A/B findings are generated; future test proposals and creative interpretation remain in progress.
+- **Creative layer:** `code/creative_engine.py` uses timestamped video-segment CTA engagement to propose a measurable opening-shot test. It does not infer unseen visual content; image/copy interpretation and campaign-specific creative briefs remain in progress.
+- **Explanation layer:** evidence references, completed A/B findings, and supported video test proposals are generated.
 - **Verification layer:** CSV/JSON contract checks plus budget reconciliation, scope eligibility, cap checks, and funded-evidence checks in `code/evaluation/main.py`.
 - **Optional LLM:** qualitative creative interpretation only; never the source of arithmetic or unsupported performance claims.
 
