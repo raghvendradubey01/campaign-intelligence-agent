@@ -60,6 +60,38 @@ class DecisionEngineTests(unittest.TestCase):
         self.assertEqual(plan["unallocated_budget_usd"], 30.0)
         self.assertEqual(plan["diagnostics"]["ranked_candidate_count"], 1)
 
+    def test_signed_per_unit_contribution_is_ad_specific(self):
+        request = {
+            "case_id": "case_signed", "as_of": "2026-12-16", "budget_usd": "125",
+            "objective": "net_value", "success_event": "retained_unit",
+            "secondary_metric": "service_limit", "secondary_operator": "<=", "secondary_limit_pct": "20",
+            "question": (
+                "Calculate value using the signed contribution per qualifying unit for each product. "
+                "The signed contribution terms published and effective on 2026-12-15 are "
+                "$22 per qualifying unit for ad_09 and $25 for ad_11."
+            ),
+        }
+        evidence = {
+            "scopes": [{"scope_id": "s", "eligible": 1, "max_spend_usd": 125}],
+            "ads": [{"ad_id": "ad_09"}, {"ad_id": "ad_11"}],
+            "deliveries": [
+                {"delivery_id": "d9", "scope_id": "s", "ad_id": "ad_09", "delivery_date": "2026-12-03", "spend_usd": 50},
+                {"delivery_id": "d11", "scope_id": "s", "ad_id": "ad_11", "delivery_date": "2026-12-03", "spend_usd": 50},
+            ],
+            "outcomes": [
+                {"report_id": "o9", "delivery_id": "d9", "event": "retained_unit", "stage": "outcome", "count": 11, "reported_on": "2026-12-15", "settles_on": "2026-12-15"},
+                {"report_id": "o11", "delivery_id": "d11", "event": "retained_unit", "stage": "outcome", "count": 9, "reported_on": "2026-12-15", "settles_on": "2026-12-15"},
+            ],
+            "secondary_reports": [
+                {"report_id": "s9", "delivery_id": "d9", "metric": "service_limit", "numerator": 1, "denominator": 20, "window_days": 1, "reported_on": "2026-12-15", "settles_on": "2026-12-15"},
+                {"report_id": "s11", "delivery_id": "d11", "metric": "service_limit", "numerator": 1, "denominator": 20, "window_days": 1, "reported_on": "2026-12-15", "settles_on": "2026-12-15"},
+            ],
+            "limits": [],
+        }
+        plan = DecisionEngine(evidence, request).recommend()
+        self.assertEqual(plan["allocations"][0]["ad_variant_id"], "ad_09")
+        self.assertEqual(DecisionEngine._parse_signed_unit_contributions(request["question"]), {"ad_09": 22.0, "ad_11": 25.0})
+
     def test_net_value_prefers_higher_net_contribution_per_spend(self):
         request = {
             "case_id": "case_net",
