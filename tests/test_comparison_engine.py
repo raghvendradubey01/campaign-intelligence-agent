@@ -100,6 +100,50 @@ class ComparisonEngineTests(unittest.TestCase):
         self.assertIn("return_rate=5.00% (confirmed)", finding)
         self.assertIn("return_rate=15.00% (confirmed)", finding)
 
+    def test_refill_delivery_is_excluded_and_repeat_shopper_warning_is_preserved(self):
+        request = {
+            "as_of": "2026-05-22", "objective": "cost_per_outcome",
+            "success_event": "purchase", "secondary_metric": "invalid_code_rate",
+            "secondary_operator": "<=", "secondary_limit_pct": "10",
+        }
+        repeat_note = (
+            "Main delivery. Supplemental store-code batch contains repeat shoppers. "
+            "No cross-list receipt or shopper key has been signed off."
+        )
+        evidence = {
+            "deliveries": [
+                {"delivery_id": "control", "ad_id": "a1", "delivery_date": "2026-05-20", "spend_usd": 40},
+                {"delivery_id": "treatment", "ad_id": "a2", "delivery_date": "2026-05-20", "spend_usd": 40},
+                {"delivery_id": "refill", "ad_id": "a2", "delivery_date": "2026-05-20", "spend_usd": 40},
+            ],
+            "ab_tests": [
+                {"comparison_id": "pilot", "arm_id": "control", "delivery_id": "control",
+                 "assignment_method": repeat_note, "changed_element": "caption", "held_fixed": "offer", "reported_on": "2026-05-22"},
+                {"comparison_id": "pilot", "arm_id": "treatment", "delivery_id": "treatment",
+                 "assignment_method": repeat_note, "changed_element": "caption", "held_fixed": "offer", "reported_on": "2026-05-22"},
+                {"comparison_id": "pilot", "arm_id": "treatment", "delivery_id": "refill",
+                 "assignment_method": "Refill delivery; repeat shoppers; no cross-list key.",
+                 "changed_element": "caption", "held_fixed": "offer", "reported_on": "2026-05-22"},
+            ],
+            "outcomes": [
+                {"report_id": "o1", "delivery_id": "control", "event": "purchase", "stage": "outcome",
+                 "count": 48, "reported_on": "2026-05-21", "settles_on": None},
+                {"report_id": "o2", "delivery_id": "treatment", "event": "purchase", "stage": "outcome",
+                 "count": 24, "reported_on": "2026-05-21", "settles_on": None},
+                {"report_id": "o3", "delivery_id": "refill", "event": "purchase", "stage": "outcome",
+                 "count": 57, "reported_on": "2026-05-21", "settles_on": None},
+            ],
+            "secondary_reports": [],
+        }
+        result = ComparisonEngine(evidence, request).analyze()
+        finding = result["comparisons"][0]["finding"]
+        self.assertIn("48 qualifying outcomes", finding)
+        self.assertIn("24 qualifying outcomes", finding)
+        self.assertNotIn("81 qualifying outcomes", finding)
+        self.assertIn("no signed cross-list receipt/shopper key", finding)
+        self.assertIn("refill", finding)
+        self.assertTrue(any(ref["source_id"] == "refill" for ref in result["evidence_refs"]))
+
     def test_comparison_published_after_cutoff_is_ignored(self):
         request = {
             "as_of": "2026-07-12",
