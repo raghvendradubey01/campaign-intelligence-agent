@@ -10,6 +10,7 @@ from typing import Any
 
 from constraint_engine import AllocationLedger, ConstraintEngine
 from evidence_engine import EvidenceEngine
+from comparison_engine import ComparisonEngine
 
 
 class DecisionEngine:
@@ -18,6 +19,7 @@ class DecisionEngine:
         self.request = request
         self.metrics = EvidenceEngine(evidence, request).reconstruct()
         self.constraints = ConstraintEngine(evidence, request["as_of"])
+        self.comparison_analysis = ComparisonEngine(evidence, request).analyze()
 
     def _secondary_passes(self, item: dict[str, Any]) -> bool:
         secondary_name = self.request.get("secondary_metric")
@@ -86,6 +88,8 @@ class DecisionEngine:
 
         decision_metrics = []
         evidence_refs_by_id: dict[str, str] = {}
+        for ref in self.comparison_analysis["evidence_refs"]:
+            evidence_refs_by_id[ref["source_id"]] = ref["detail"]
         for item in candidates:
             evidence_refs_by_id[item["scope_id"]] = "Scope eligibility and published spend cap."
             evidence_refs_by_id[item["ad_variant_id"]] = "Ad catalog record for the candidate creative."
@@ -138,7 +142,7 @@ class DecisionEngine:
             "unallocated_budget_usd": round(ledger.remaining_budget, 2),
             "decision_metrics": decision_metrics,
             "creative_recommendations": [],
-            "comparisons": [],
+            "comparisons": self.comparison_analysis["comparisons"],
             "evidence_refs": [
                 {"source_id": source_id, "detail": detail}
                 for source_id, detail in sorted(evidence_refs_by_id.items())
