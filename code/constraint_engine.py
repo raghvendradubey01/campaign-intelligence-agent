@@ -72,7 +72,7 @@ class ConstraintEngine:
         remaining_capacity = _number(limit.get("remaining_capacity")) if limit else None
         limit_id = limit.get("limit_id") if limit else None
 
-        if limit is not None and remaining_capacity == 0:
+        if limit is not None and remaining_capacity is not None and remaining_capacity <= 0:
             return {
                 "eligible": False, "max_allocation_usd": 0.0,
                 "blocked_reason": limit.get("reason") or "no_remaining_capacity",
