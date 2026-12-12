@@ -57,6 +57,49 @@ class ComparisonEngineTests(unittest.TestCase):
         self.assertIn("cost_per_outcome=3.00 USD", comparison["finding"])
         self.assertEqual(len(result["evidence_refs"]), 7)
 
+
+    def test_null_settlement_dates_are_usable_in_completed_comparison(self):
+        request = {
+            "as_of": "2026-07-12",
+            "objective": "cost_per_outcome",
+            "success_event": "purchase",
+            "secondary_metric": "return_rate",
+            "secondary_operator": "<=",
+            "secondary_limit_pct": "10",
+        }
+        evidence = {
+            "deliveries": [
+                {"delivery_id": "d1", "ad_id": "a1", "delivery_date": "2026-07-01", "spend_usd": 60},
+                {"delivery_id": "d2", "ad_id": "a2", "delivery_date": "2026-07-01", "spend_usd": 60},
+            ],
+            "ab_tests": [
+                {"comparison_id": "test", "arm_id": "arm1", "delivery_id": "d1",
+                 "changed_element": "format", "held_fixed": "audience", "reported_on": "2026-07-02"},
+                {"comparison_id": "test", "arm_id": "arm2", "delivery_id": "d2",
+                 "changed_element": "format", "held_fixed": "audience", "reported_on": "2026-07-02"},
+            ],
+            "outcomes": [
+                {"report_id": "o1", "delivery_id": "d1", "event": "purchase",
+                 "stage": "outcome", "count": 10, "reported_on": "2026-07-03", "settles_on": None},
+                {"report_id": "o2", "delivery_id": "d2", "event": "purchase",
+                 "stage": "outcome", "count": 5, "reported_on": "2026-07-03", "settles_on": None},
+            ],
+            "secondary_reports": [
+                {"report_id": "s1", "delivery_id": "d1", "metric": "return_rate",
+                 "numerator": 1, "denominator": 20, "window_days": 7,
+                 "reported_on": "2026-07-03", "settles_on": None},
+                {"report_id": "s2", "delivery_id": "d2", "metric": "return_rate",
+                 "numerator": 3, "denominator": 20, "window_days": 7,
+                 "reported_on": "2026-07-03", "settles_on": None},
+            ],
+        }
+        result = ComparisonEngine(evidence, request).analyze()
+        finding = result["comparisons"][0]["finding"]
+        self.assertIn("cost_per_outcome=6.00 USD", finding)
+        self.assertIn("cost_per_outcome=12.00 USD", finding)
+        self.assertIn("return_rate=5.00% (confirmed)", finding)
+        self.assertIn("return_rate=15.00% (confirmed)", finding)
+
     def test_comparison_published_after_cutoff_is_ignored(self):
         request = {
             "as_of": "2026-07-12",
