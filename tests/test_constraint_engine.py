@@ -1,0 +1,68 @@
+"""Synthetic unit tests for as-of spend and capacity constraints."""
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "code"))
+
+from constraint_engine import AllocationLedger, ConstraintEngine
+
+
+class ConstraintEngineTests(unittest.TestCase):
+    def setUp(self):
+        self.evidence = {
+            "limits": [
+                {"limit_id": "limit_old", "scope_id": "scope_1", "ad_id": "ad_1",
+                 "max_spend_usd": 50, "remaining_capacity": 10,
+                 "effective_on": "2026-01-01", "reported_on": "2026-01-02",
+                 "reason": "signed cap"},
+                {"limit_id": "limit_future", "scope_id": "scope_1", "ad_id": "ad_1",
+                 "max_spend_usd": 0, "remaining_capacity": 0,
+                 "effective_on": "2026-12-11", "reported_on": "2026-12-11",
+                 "reason": "future stop"},
+            ]
+        }
+        self.scope = {"scope_id": "scope_1", "eligible": 1, "max_spend_usd": 100}
+
+    def test_future_limit_does_not_leak_before_as_of(self):
+        engine = ConstraintEngine(self.evidence, "2026-12-10")
+        limit = engine.candidate_limit("ad_1", self.scope)
+        self.assertTrue(limit["eligible"])
+        self.assertEqual(limit["max_allocation_usd"], 50)
+        self.assertEqual(limit["ad_limit_id"], "limit_old")
+
+    def test_zero_remaining_capacity_blocks_candidate(self):
+        evidence = {"limits": [{
+            "limit_id": "limit_zero", "scope_id": "scope_1", "ad_id": "ad_1",
+            "max_spend_usd": 100, "remaining_capacity": 0,
+            "effective_on": "2026-12-01", "reported_on": "2026-12-02",
+            "reason": "no remaining eligible appointments",
+        }]}
+        limit = ConstraintEngine(evidence, "2026-12-10").candidate_limit("ad_1", self.scope)
+        self.assertFalse(limit["eligible"])
+        self.assertEqual(limit["max_allocation_usd"], 0)
+
+    def test_ledger_enforces_shared_scope_and_pair_caps(self):
+        engine = ConstraintEngine(self.evidence, "2026-12-10")
+        limits_a = engine.candidate_limit("ad_1", self.scope)
+        limits_b = engine.candidate_limit("ad_2", self.scope)
+        ledger = AllocationLedger(120)
+        first = ledger.allocate({
+            "ad_variant_id": "ad_1", "scope_id": "scope_1", "eligible": True,
+            "limits": limits_a,
+        }, 40)
+        second = ledger.allocate({
+            "ad_variant_id": "ad_1", "scope_id": "scope_1", "eligible": True,
+            "limits": limits_a,
+        }, 40)
+        third = ledger.allocate({
+            "ad_variant_id": "ad_2", "scope_id": "scope_1", "eligible": True,
+            "limits": limits_b,
+        }, 80)
+        self.assertEqual((first, second, third), (40, 10, 50))
+        self.assertEqual(ledger.remaining_budget, 20)
+
+
+if __name__ == "__main__":
+    unittest.main()
