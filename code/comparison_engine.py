@@ -5,7 +5,7 @@ import json
 from collections import defaultdict
 from typing import Any
 
-from evidence_engine import _day, _latest_per, _on_or_before, _operator_pass
+from evidence_engine import _day, _latest_per, _on_or_before, _operator_pass, _settled_by_cutoff
 
 
 def _as_list(value: Any) -> list[str]:
@@ -122,7 +122,7 @@ class ComparisonEngine:
                     report = outcomes.get(did)
                     if report is None:
                         missing_outcome = True
-                    elif _on_or_before(report.get("settles_on"), self.cutoff):
+                    elif _settled_by_cutoff(report, self.cutoff):
                         count += int(report.get("count") or 0)
                         settled_spend += float(delivery.get("spend_usd") or 0)
                         outcome_ids.append(str(report.get("report_id")))
@@ -157,7 +157,7 @@ class ComparisonEngine:
                     report = secondary.get(did)
                     if report is None:
                         missing_secondary = True
-                    elif _on_or_before(report.get("settles_on"), self.cutoff):
+                    elif _settled_by_cutoff(report, self.cutoff):
                         numerator += float(report.get("numerator") or 0)
                         denominator += float(report.get("denominator") or 0)
                         secondary_ids.append(str(report.get("report_id")))
