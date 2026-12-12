@@ -1,0 +1,226 @@
+"""Cutoff-aware analysis of completed A/B comparisons."""
+from __future__ import annotations
+
+import json
+from collections import defaultdict
+from typing import Any
+
+from evidence_engine import _day, _latest_per, _on_or_before, _operator_pass
+
+
+def _as_list(value: Any) -> list[str]:
+    if value in (None, ""):
+        return []
+    if isinstance(value, (list, tuple)):
+        return [str(x).strip() for x in value if str(x).strip()]
+    text = str(value).strip()
+    try:
+        parsed = json.loads(text)
+        if isinstance(parsed, list):
+            return [str(x).strip() for x in parsed if str(x).strip()]
+    except (TypeError, ValueError, json.JSONDecodeError):
+        pass
+    separator = ";" if ";" in text else ","
+    return [part.strip().strip('"').strip("'") for part in text.split(separator) if part.strip()]
+
+
+class ComparisonEngine:
+    """Analyze completed tests without attributing multi-variable lifts to one factor."""
+
+    def __init__(self, evidence: dict[str, Any], request: dict[str, Any]):
+        self.evidence = evidence
+        self.request = request
+        self.cutoff = _day(request.get("as_of"))
+        if self.cutoff is None:
+            raise ValueError("Request is missing a valid ISO as_of date")
+
+    def analyze(self) -> dict[str, Any]:
+        delivery_by_id = {
+            str(d["delivery_id"]): d
+            for d in self.evidence.get("deliveries", [])
+            if _day(d.get("delivery_date")) is not None
+            and _day(d.get("delivery_date")) <= self.cutoff
+        }
+        tests_by_comparison: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for test in self.evidence.get("ab_tests", []):
+            if not _on_or_before(test.get("reported_on"), self.cutoff):
+                continue
+            delivery_id = str(test.get("delivery_id"))
+            if delivery_id not in delivery_by_id:
+                continue
+            comparison_id = str(test.get("comparison_id") or "")
+            arm_id = str(test.get("arm_id") or "")
+            if comparison_id and arm_id:
+                tests_by_comparison[comparison_id].append(test)
+
+        success_event = self.request.get("success_event")
+        secondary_name = self.request.get("secondary_metric")
+        objective = self.request.get("objective")
+        try:
+            unit_value = float(self.request.get("outcome_value_usd") or 0)
+            incentive = float(self.request.get("incentive_cost_usd") or 0)
+        except (TypeError, ValueError):
+            unit_value, incentive = 0.0, 0.0
+        try:
+            secondary_limit = float(self.request.get("secondary_limit_pct"))
+        except (TypeError, ValueError):
+            secondary_limit = None
+
+        outcome_rows = [
+            r for r in self.evidence.get("outcomes", [])
+            if str(r.get("delivery_id")) in delivery_by_id
+            and r.get("event") == success_event
+            and r.get("stage") == "outcome"
+            and _on_or_before(r.get("reported_on"), self.cutoff)
+        ]
+        secondary_rows = [
+            r for r in self.evidence.get("secondary_reports", [])
+            if str(r.get("delivery_id")) in delivery_by_id
+            and r.get("metric") == secondary_name
+            and _on_or_before(r.get("reported_on"), self.cutoff)
+        ]
+        outcomes = {
+            str(r["delivery_id"]): r
+            for r in _latest_per(outcome_rows, ("delivery_id", "event", "stage"))
+        }
+        secondary = {
+            str(r["delivery_id"]): r
+            for r in _latest_per(secondary_rows, ("delivery_id", "metric"))
+        }
+
+        comparisons: list[dict[str, Any]] = []
+        evidence_refs: dict[str, str] = {}
+        for comparison_id, tests in sorted(tests_by_comparison.items()):
+            arms: dict[str, list[dict[str, Any]]] = defaultdict(list)
+            varied: set[str] = set()
+            held_fixed: set[str] = set()
+            assignment_methods: set[str] = set()
+            for test in tests:
+                arm_id = str(test["arm_id"])
+                delivery_id = str(test["delivery_id"])
+                arms[arm_id].append(delivery_by_id[delivery_id])
+                varied.update(_as_list(test.get("changed_element")))
+                held_fixed.update(_as_list(test.get("held_fixed")))
+                if test.get("assignment_method"):
+                    assignment_methods.add(str(test["assignment_method"]))
+
+            if len(arms) < 2:
+                continue
+
+            arm_findings = []
+            all_delivery_ids = []
+            for arm_id, arm_deliveries in sorted(arms.items()):
+                all_delivery_ids.extend(str(d["delivery_id"]) for d in arm_deliveries)
+                spend = sum(float(d.get("spend_usd") or 0) for d in arm_deliveries)
+                count = 0
+                settled_spend = 0.0
+                pending_outcome = False
+                missing_outcome = False
+                outcome_ids = []
+                for delivery in arm_deliveries:
+                    did = str(delivery["delivery_id"])
+                    report = outcomes.get(did)
+                    if report is None:
+                        missing_outcome = True
+                    elif _on_or_before(report.get("settles_on"), self.cutoff):
+                        count += int(report.get("count") or 0)
+                        settled_spend += float(delivery.get("spend_usd") or 0)
+                        outcome_ids.append(str(report.get("report_id")))
+                    else:
+                        pending_outcome = True
+
+                if objective == "max_confirmed_outcomes":
+                    primary_name, primary_unit = "max_confirmed_outcomes", "count"
+                    primary_value = float(count) if outcome_ids else None
+                elif objective == "net_value":
+                    primary_name, primary_unit = "net_value", "USD"
+                    primary_value = count * (unit_value - incentive) - settled_spend if outcome_ids else None
+                else:
+                    primary_name, primary_unit = "cost_per_outcome", "USD"
+                    primary_value = settled_spend / count if count > 0 else None
+                if outcome_ids:
+                    primary_status = "partial_window" if (pending_outcome or missing_outcome) else "confirmed"
+                    if objective == "cost_per_outcome" and count == 0:
+                        primary_status = "unavailable"
+                elif pending_outcome:
+                    primary_status, primary_value = "pending", None
+                else:
+                    primary_status, primary_value = "unavailable", None
+
+                numerator = denominator = 0.0
+                secondary_ids = []
+                pending_secondary = False
+                missing_secondary = False
+                windows: set[int] = set()
+                for delivery in arm_deliveries:
+                    did = str(delivery["delivery_id"])
+                    report = secondary.get(did)
+                    if report is None:
+                        missing_secondary = True
+                    elif _on_or_before(report.get("settles_on"), self.cutoff):
+                        numerator += float(report.get("numerator") or 0)
+                        denominator += float(report.get("denominator") or 0)
+                        secondary_ids.append(str(report.get("report_id")))
+                        if report.get("window_days") is not None:
+                            windows.add(int(report["window_days"]))
+                    else:
+                        pending_secondary = True
+
+                if len(windows) > 1:
+                    secondary_value, secondary_status = None, "unavailable"
+                elif secondary_ids and denominator > 0:
+                    secondary_value = numerator / denominator * 100.0
+                    secondary_status = "partial_window" if (pending_secondary or missing_secondary) else "confirmed"
+                elif pending_secondary:
+                    secondary_value, secondary_status = None, "pending"
+                else:
+                    secondary_value, secondary_status = None, "unavailable"
+                meets_limit = (
+                    _operator_pass(secondary_value, self.request.get("secondary_operator") or "", secondary_limit)
+                    if secondary_limit is not None and secondary_status == "confirmed" else None
+                )
+
+                primary_text = (
+                    f"{primary_name}={primary_value:.2f} {primary_unit}"
+                    if primary_value is not None else f"{primary_name}=unavailable ({primary_status})"
+                )
+                secondary_text = (
+                    f"{secondary_name}={secondary_value:.2f}% ({secondary_status})"
+                    if secondary_value is not None else f"{secondary_name}=unavailable ({secondary_status})"
+                )
+                if meets_limit is not None:
+                    secondary_text += f", limit {self.request.get('secondary_operator')} {secondary_limit:g}%: {'pass' if meets_limit else 'fail'}"
+                arm_ad_ids = sorted({str(d.get("ad_id")) for d in arm_deliveries})
+                arm_findings.append(
+                    f"{arm_id} [ads {', '.join(arm_ad_ids)}]: spend USD {spend:.2f}, "
+                    f"{count if outcome_ids else 'pending/unavailable'} qualifying outcomes; "
+                    f"{primary_text}; {secondary_text}."
+                )
+                for source_id in outcome_ids:
+                    evidence_refs[source_id] = f"Settled qualifying outcome evidence for {comparison_id}/{arm_id}."
+                for source_id in secondary_ids:
+                    evidence_refs[source_id] = f"Settled secondary-metric evidence for {comparison_id}/{arm_id}."
+                for did in (str(d["delivery_id"]) for d in arm_deliveries):
+                    evidence_refs[did] = f"Delivery assigned to {comparison_id}/{arm_id}."
+
+            method_text = ", ".join(sorted(assignment_methods)) or "assignment method not reported"
+            finding = f"Assignment: {method_text}. " + " ".join(arm_findings)
+            if len(varied) > 1:
+                finding += " Multiple elements varied; the result supports the full tested variants, not an isolated causal claim for one element."
+            comparisons.append({
+                "status": "analyzed",
+                "comparison_id": comparison_id,
+                "arms": sorted(arms),
+                "varied": sorted(varied),
+                "held_fixed": sorted(held_fixed),
+                "finding": finding,
+            })
+            evidence_refs[comparison_id] = "Recorded completed A/B comparison design and arm assignments."
+
+        return {
+            "comparisons": comparisons,
+            "evidence_refs": [
+                {"source_id": source_id, "detail": detail}
+                for source_id, detail in sorted(evidence_refs.items())
+            ],
+        }
