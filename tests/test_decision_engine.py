@@ -60,6 +60,54 @@ class DecisionEngineTests(unittest.TestCase):
         self.assertEqual(plan["unallocated_budget_usd"], 30.0)
         self.assertEqual(plan["diagnostics"]["ranked_candidate_count"], 1)
 
+    def test_feasible_signed_test_budget_is_reserved_after_rollout(self):
+        request = {
+            "case_id": "case_quote", "as_of": "2026-01-27", "budget_usd": "166",
+            "objective": "cost_per_outcome", "success_event": "purchase",
+            "secondary_metric": "invalid_code_rate", "secondary_operator": "<=", "secondary_limit_pct": "12",
+            "question": "Use the signed quote to decide whether both arms can report by January 31.",
+        }
+        quote = (
+            "The separate New York test slot is January 28. The agreed media floor is $22 for each arm "
+            "and the experiment readout setup is $6 once. Each arm must book 15 distinct eligible recipients, "
+            "with 34 available per arm in total and 18 assigned per arm per day. Allow two days after delivery "
+            "for fulfillment and eligibility reports. Compute the result date by adding full delivery days "
+            "and then full review days to the start date. The start date is day zero."
+        )
+        evidence = {
+            "scopes": [
+                {"scope_id": "nyc", "eligible": 1, "max_spend_usd": 99},
+                {"scope_id": "chicago", "eligible": 1, "max_spend_usd": 68},
+            ],
+            "ads": [{"ad_id": "ad_01"}, {"ad_id": "ad_05"}],
+            "deliveries": [
+                {"delivery_id": "ny", "scope_id": "nyc", "ad_id": "ad_01", "delivery_date": "2026-01-16", "spend_usd": 91},
+                {"delivery_id": "chi", "scope_id": "chicago", "ad_id": "ad_05", "delivery_date": "2026-01-16", "spend_usd": 91},
+            ],
+            "outcomes": [
+                {"report_id": "ony", "delivery_id": "ny", "event": "purchase", "stage": "outcome",
+                 "count": 21, "reported_on": "2026-01-19", "settles_on": None},
+                {"report_id": "ochi", "delivery_id": "chi", "event": "purchase", "stage": "outcome",
+                 "count": 15, "reported_on": "2026-01-19", "settles_on": None},
+            ],
+            "secondary_reports": [
+                {"report_id": "sny", "delivery_id": "ny", "metric": "invalid_code_rate",
+                 "numerator": 4, "denominator": 48, "window_days": 3, "reported_on": "2026-01-19", "settles_on": None},
+                {"report_id": "schi", "delivery_id": "chi", "metric": "invalid_code_rate",
+                 "numerator": 4, "denominator": 45, "window_days": 3, "reported_on": "2026-01-19", "settles_on": None},
+            ],
+            "limits": [{
+                "limit_id": "signed-quote", "scope_id": "nyc", "ad_id": "ad_01",
+                "max_spend_usd": 47, "effective_on": "2026-01-26", "reported_on": "2026-01-26",
+                "reason": quote,
+            }],
+        }
+        plan = DecisionEngine(evidence, request).recommend()
+        self.assertEqual(plan["unallocated_budget_usd"], 1.0)
+        self.assertEqual(plan["diagnostics"]["reserved_test_budget_usd"], 50.0)
+        self.assertEqual(sum(a["allocation_usd"] for a in plan["allocations"]), 115.0)
+        self.assertIn("combined commitments USD 165.00", plan["comparisons"][0]["decision_rule"])
+
     def test_explicit_minimum_confirmed_outcomes_gate_blocks_small_cohorts(self):
         request = {
             "case_id": "case_minimum", "as_of": "2026-12-10", "budget_usd": "50",
