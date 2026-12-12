@@ -43,6 +43,37 @@ class ConstraintEngineTests(unittest.TestCase):
         self.assertFalse(limit["eligible"])
         self.assertEqual(limit["max_allocation_usd"], 0)
 
+    def test_explicit_shared_cap_is_effective_dated_and_cross_ad(self):
+        request = {
+            "question": (
+                "The shared cap covers ad_135 and ad_136 together. "
+                "The shared cap published and effective on 2026-09-29 was $133. "
+                "The shared cap published and effective on 2026-10-05 is $110."
+            )
+        }
+        engine = ConstraintEngine({"limits": []}, "2026-10-06", request)
+        scope_a = {"scope_id": "s1", "eligible": 1, "max_spend_usd": 125}
+        scope_b = {"scope_id": "s2", "eligible": 1, "max_spend_usd": 125}
+        cap_a = engine.candidate_limit("ad_135", scope_a)
+        cap_b = engine.candidate_limit("ad_136", scope_b)
+        ledger = AllocationLedger(125)
+        a = ledger.allocate({"ad_variant_id": "ad_135", "scope_id": "s1", "eligible": True, "limits": cap_a}, 80)
+        b = ledger.allocate({"ad_variant_id": "ad_136", "scope_id": "s2", "eligible": True, "limits": cap_b}, 80)
+        self.assertEqual((a, b), (80, 30))
+        self.assertEqual(ledger.remaining_budget, 15)
+
+    def test_future_shared_cap_does_not_leak(self):
+        request = {
+            "question": (
+                "The shared cap covers ad_135 and ad_136 together. "
+                "The shared cap published and effective on 2026-10-05 was $110. "
+                "The shared cap published and effective on 2026-10-10 was $50."
+            )
+        }
+        engine = ConstraintEngine({"limits": []}, "2026-10-06", request)
+        caps = engine.candidate_limit("ad_135", self.scope)["shared_caps"]
+        self.assertEqual(caps[0]["max_spend_usd"], 110)
+
     def test_ledger_enforces_shared_scope_and_pair_caps(self):
         engine = ConstraintEngine(self.evidence, "2026-12-10")
         limits_a = engine.candidate_limit("ad_1", self.scope)
