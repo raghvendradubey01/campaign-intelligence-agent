@@ -12,6 +12,7 @@ from pathlib import Path
 
 from data_store import CampaignData
 from evidence_engine import EvidenceEngine
+from constraint_engine import ConstraintEngine
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "starter" / "dataset"
@@ -26,6 +27,7 @@ def inspect_case(case_id: str) -> int:
             return 2
         evidence = store.case_evidence(request)
         metrics = EvidenceEngine(evidence, request).reconstruct()
+        constraints = ConstraintEngine(evidence, request.get("as_of"))
 
     summary = {
         "case_id": case_id,
@@ -41,6 +43,7 @@ def inspect_case(case_id: str) -> int:
                 "spend_observed_usd": item["spend_observed_usd"],
                 "primary": item["primary"],
                 "secondary": item["secondary"],
+                "spend_limits": constraints.candidate_limit(item["ad_variant_id"], item["scope"]),
                 "evidence": item["evidence"],
             }
             for item in metrics
