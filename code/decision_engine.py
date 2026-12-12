@@ -85,6 +85,16 @@ class DecisionEngine:
             })
 
         decision_metrics = []
+        evidence_refs_by_id: dict[str, str] = {}
+        for item in candidates:
+            evidence_refs_by_id[item["scope_id"]] = "Scope eligibility and published spend cap."
+            evidence_refs_by_id[item["ad_variant_id"]] = "Ad catalog record for the candidate creative."
+            for source_id in item["evidence"]["outcome_report_ids"]:
+                evidence_refs_by_id[source_id] = "Settled qualifying-outcome report for the requested success event."
+            for source_id in item["evidence"]["secondary_report_ids"]:
+                evidence_refs_by_id[source_id] = "Secondary-metric report and reviewed cohort counts."
+            for source_id in item["evidence"]["delivery_ids"]:
+                evidence_refs_by_id[source_id] = "Historical delivery, placement, and observed spend."
         for item in candidates:
             decision_metrics.append({
                 "ad_variant_id": item["ad_variant_id"],
@@ -129,7 +139,10 @@ class DecisionEngine:
             "decision_metrics": decision_metrics,
             "creative_recommendations": [],
             "comparisons": [],
-            "evidence_refs": [],
+            "evidence_refs": [
+                {"source_id": source_id, "detail": detail}
+                for source_id, detail in sorted(evidence_refs_by_id.items())
+            ],
             "rationale": rationale,
             "diagnostics": {
                 "candidate_count": len(candidates),
