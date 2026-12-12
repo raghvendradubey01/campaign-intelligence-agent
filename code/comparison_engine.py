@@ -95,14 +95,27 @@ class ComparisonEngine:
             varied: set[str] = set()
             held_fixed: set[str] = set()
             assignment_methods: set[str] = set()
+            assignment_warnings: set[str] = set()
+            excluded_refills: list[tuple[str, str]] = []
             for test in tests:
                 arm_id = str(test["arm_id"])
                 delivery_id = str(test["delivery_id"])
+                method = str(test.get("assignment_method") or "")
+                method_lower = method.lower()
+                if "refill delivery" in method_lower:
+                    excluded_refills.append((delivery_id, method))
+                    continue
                 arms[arm_id].append(delivery_by_id[delivery_id])
                 varied.update(_as_list(test.get("changed_element")))
                 held_fixed.update(_as_list(test.get("held_fixed")))
-                if test.get("assignment_method"):
-                    assignment_methods.add(str(test["assignment_method"]))
+                if method:
+                    assignment_methods.add(method)
+                if "repeat shoppers" in method_lower and "no cross-list" in method_lower:
+                    assignment_warnings.add(
+                        "Assignment audit reports repeat shoppers in the supplemental open-QR batch "
+                        "and no signed cross-list receipt/shopper key; do not claim cross-list deduplication "
+                        "or a clean causal lift from combined arm totals."
+                    )
 
             if len(arms) < 2:
                 continue
@@ -205,6 +218,16 @@ class ComparisonEngine:
 
             method_text = ", ".join(sorted(assignment_methods)) or "assignment method not reported"
             finding = f"Assignment: {method_text}. " + " ".join(arm_findings)
+            if assignment_warnings:
+                finding += " " + " ".join(sorted(assignment_warnings))
+            if excluded_refills:
+                finding += " Excluded refill batches from arm totals because their assignment audit identifies them as refill deliveries: " + ", ".join(
+                    delivery_id for delivery_id, _ in excluded_refills
+                ) + "."
+                for delivery_id, _ in excluded_refills:
+                    evidence_refs[delivery_id] = (
+                        f"Excluded from comparison arm totals for {comparison_id}: assignment audit labels this as a refill delivery."
+                    )
             if len(varied) > 1:
                 finding += " Multiple elements varied; the result supports the full tested variants, not an isolated causal claim for one element."
             comparisons.append({
