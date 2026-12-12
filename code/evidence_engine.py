@@ -128,6 +128,7 @@ class EvidenceEngine:
         for (ad_id, scope_id), group in sorted(grouped.items()):
             spend = sum(float(d.get("spend_usd") or 0) for d in group)
             confirmed_count = 0
+            settled_spend = 0.0
             has_pending_outcome = False
             outcome_evidence: list[str] = []
             for delivery in group:
@@ -136,6 +137,7 @@ class EvidenceEngine:
                     continue
                 if _on_or_before(report.get("settles_on"), self.cutoff):
                     confirmed_count += int(report.get("count") or 0)
+                    settled_spend += float(delivery.get("spend_usd") or 0)
                     outcome_evidence.append(str(report.get("report_id")))
                 else:
                     has_pending_outcome = True
@@ -150,12 +152,12 @@ class EvidenceEngine:
                     try:
                         unit_value = float(self.request.get("outcome_value_usd") or 0)
                         incentive = float(self.request.get("incentive_cost_usd") or 0)
-                        primary_value = confirmed_count * (unit_value - incentive) - spend
+                        primary_value = confirmed_count * (unit_value - incentive) - settled_spend
                     except (TypeError, ValueError):
                         primary_value = None
                     primary_name, primary_unit = "net_value", "USD"
                 else:
-                    primary_value = (spend / confirmed_count) if confirmed_count > 0 else None
+                    primary_value = (settled_spend / confirmed_count) if confirmed_count > 0 else None
                     primary_name, primary_unit = "cost_per_outcome", "USD"
             elif has_pending_outcome:
                 primary_status, primary_value = "pending", None
