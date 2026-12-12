@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections import defaultdict
 from typing import Any
 
@@ -239,6 +240,80 @@ class ComparisonEngine:
                 "finding": finding,
             })
             evidence_refs[comparison_id] = "Recorded completed A/B comparison design and arm assignments."
+
+        reference_match = re.search(
+            r"use (delivery_\d+) as the reference extract",
+            str(self.request.get("question") or ""), re.IGNORECASE,
+        )
+        if reference_match:
+            reference_id = reference_match.group(1)
+            reference_delivery = delivery_by_id.get(reference_id)
+            if reference_delivery is None:
+                comparisons.append({
+                    "status": "not_comparable",
+                    "comparison_id": None,
+                    "arms": ["reference extract"],
+                    "varied": [],
+                    "held_fixed": [],
+                    "finding": (
+                        f"Reference extract {reference_id} is not present in the eligible, "
+                        "as-of delivery evidence; no benchmark can be calculated from it."
+                    ),
+                })
+            else:
+                reference_reports = [
+                    row for row in self.evidence.get("outcomes", [])
+                    if str(row.get("delivery_id")) == reference_id
+                    and _on_or_before(row.get("reported_on"), self.cutoff)
+                ]
+                qualifying = [
+                    row for row in reference_reports
+                    if row.get("event") == success_event and row.get("stage") == "outcome"
+                ]
+                settled_qualifying = [
+                    row for row in qualifying if _settled_by_cutoff(row, self.cutoff)
+                ]
+                if not settled_qualifying:
+                    available = sorted({
+                        f'{row.get("stage")}:{row.get("event")}'
+                        for row in reference_reports
+                    })
+                    detail = ", ".join(available) if available else "no reported outcome events"
+                    comparisons.append({
+                        "status": "not_comparable",
+                        "comparison_id": None,
+                        "arms": ["reference extract"],
+                        "varied": [],
+                        "held_fixed": [],
+                        "finding": (
+                            f"Reference extract {reference_id} is not a usable success benchmark: "
+                            f"the requested event {success_event!r} has no settled stage='outcome' "
+                            f"record by the as_of cutoff. Available records: {detail}. "
+                            "Do not substitute funnel clicks or dashboard activity for the "
+                            "requested qualifying outcome."
+                        ),
+                    })
+                else:
+                    count = sum(int(row.get("count") or 0) for row in settled_qualifying)
+                    spend = float(reference_delivery.get("spend_usd") or 0)
+                    benchmark = f"{spend / count:.2f} USD per outcome" if count > 0 else "zero outcomes"
+                    comparisons.append({
+                        "status": "analyzed",
+                        "comparison_id": None,
+                        "arms": ["reference extract"],
+                        "varied": [],
+                        "held_fixed": [],
+                        "finding": (
+                            f"Reference extract {reference_id} has {count} settled qualifying "
+                            f"outcomes from USD {spend:.2f} spend ({benchmark}). Treat it as a "
+                            "single-delivery descriptive benchmark, not a causal comparison."
+                        ),
+                    })
+                evidence_refs[reference_id] = "Client-requested historical reference delivery extract."
+                for row in reference_reports:
+                    evidence_refs[str(row.get("report_id"))] = (
+                        f"Reported event evidence attached to reference extract {reference_id}."
+                    )
 
         return {
             "comparisons": comparisons,
