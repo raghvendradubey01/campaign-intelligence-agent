@@ -6,6 +6,7 @@ resolved before this planner can be used for final scored submissions.
 """
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 import re
 
@@ -21,14 +22,27 @@ class DecisionEngine:
         self.request = request
         self.metrics = EvidenceEngine(evidence, request).reconstruct()
         self.constraints = ConstraintEngine(evidence, request["as_of"], request)
-        self.signed_unit_contributions = self._parse_signed_unit_contributions(request.get("question", ""))
+        self.signed_unit_contributions = self._parse_signed_unit_contributions(
+            request.get("question", ""), request.get("as_of", "")
+        )
         self.comparison_analysis = ComparisonEngine(evidence, request).analyze()
         self.creative_analysis = CreativeEngine(evidence, request).recommend()
 
     @staticmethod
-    def _parse_signed_unit_contributions(question: str) -> dict[str, float]:
-        """Extract only explicitly signed per-qualifying-unit terms."""
+    def _parse_signed_unit_contributions(question: str, as_of: str) -> dict[str, float]:
+        """Extract explicitly signed terms only when their effective date is in force."""
         if "signed contribution terms" not in question.lower():
+            return {}
+        effective_match = re.search(
+            r"signed contribution terms published and effective on (\d{4}-\d{2}-\d{2})",
+            question, re.IGNORECASE,
+        )
+        if not effective_match:
+            return {}
+        try:
+            if date.fromisoformat(effective_match.group(1)) > date.fromisoformat(str(as_of)[:10]):
+                return {}
+        except ValueError:
             return {}
         terms: dict[str, float] = {}
         pattern = re.compile(r"\$\s*([\d,]+(?:\.\d+)?)\s*(?:per qualifying unit\s+)?for\s+(ad_\d+)", re.IGNORECASE)
