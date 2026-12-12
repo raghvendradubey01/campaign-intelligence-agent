@@ -143,11 +143,16 @@ class EvidenceEngine:
                     has_pending_outcome = True
 
             objective = self.request.get("objective")
+            if objective == "max_confirmed_outcomes":
+                primary_name, primary_unit = "confirmed_outcomes", "count"
+            elif objective == "net_value":
+                primary_name, primary_unit = "net_value", "USD"
+            else:
+                primary_name, primary_unit = "cost_per_outcome", "USD"
             if outcome_evidence:
                 primary_status = "partial_window" if has_pending_outcome else "confirmed"
                 if objective == "max_confirmed_outcomes":
                     primary_value = float(confirmed_count)
-                    primary_name, primary_unit = "confirmed_outcomes", "count"
                 elif objective == "net_value":
                     try:
                         unit_value = float(self.request.get("outcome_value_usd") or 0)
@@ -155,10 +160,8 @@ class EvidenceEngine:
                         primary_value = confirmed_count * (unit_value - incentive) - settled_spend
                     except (TypeError, ValueError):
                         primary_value = None
-                    primary_name, primary_unit = "net_value", "USD"
                 else:
                     primary_value = (settled_spend / confirmed_count) if confirmed_count > 0 else None
-                    primary_name, primary_unit = "cost_per_outcome", "USD"
                     if confirmed_count == 0:
                         primary_status = "unavailable"
             elif has_pending_outcome:
@@ -166,7 +169,7 @@ class EvidenceEngine:
                 primary_name, primary_unit = "cost_per_outcome", "USD"
             else:
                 primary_status, primary_value = "unavailable", None
-                primary_name, primary_unit = "cost_per_outcome", "USD"
+                # Keep the objective-specific metric name even when evidence is pending.
 
             numerator = denominator = 0.0
             secondary_evidence: list[str] = []
@@ -185,7 +188,10 @@ class EvidenceEngine:
                 else:
                     pending_secondary = True
 
-            if secondary_evidence and denominator > 0:
+            window_mismatch = len(window_days) > 1
+            if window_mismatch:
+                secondary_value, secondary_status = None, "unavailable"
+            elif secondary_evidence and denominator > 0:
                 secondary_value = numerator / denominator * 100.0
                 secondary_status = "partial_window" if pending_secondary else "confirmed"
             elif pending_secondary:
