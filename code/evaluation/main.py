@@ -6,7 +6,11 @@ does not claim that an allocation is optimal without inspecting the source evide
 from __future__ import annotations
 import csv
 import json
+import sys
 from pathlib import Path
+
+CODE_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(CODE_DIR))
 from output_validator import validate
 
 ROOT = Path(__file__).resolve().parents[2]
