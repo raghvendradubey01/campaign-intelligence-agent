@@ -70,6 +70,33 @@ class EvidenceEngineTests(unittest.TestCase):
         self.assertEqual(result["secondary"]["status"], "partial_window")
         self.assertIsNone(result["secondary"]["meets_limit"])
 
+
+    def test_null_settlement_date_is_available_by_reported_cutoff(self):
+        evidence = dict(self.evidence)
+        evidence["deliveries"] = [self.evidence["deliveries"][0]]
+        evidence["outcomes"] = [dict(self.evidence["outcomes"][0], settles_on=None)]
+        evidence["secondary_reports"] = [dict(self.evidence["secondary_reports"][0], settles_on=None)]
+        result = EvidenceEngine(evidence, self.request).reconstruct()[0]
+        self.assertEqual(result["primary"]["confirmed_outcomes"], 10)
+        self.assertEqual(result["primary"]["status"], "confirmed")
+        self.assertEqual(result["primary"]["value"], 10.0)
+        self.assertEqual(result["secondary"]["value"], 5.0)
+        self.assertEqual(result["secondary"]["status"], "confirmed")
+        self.assertTrue(result["secondary"]["meets_limit"])
+
+    def test_report_published_after_cutoff_is_excluded_even_without_settlement_date(self):
+        evidence = dict(self.evidence)
+        evidence["deliveries"] = [self.evidence["deliveries"][0]]
+        evidence["outcomes"] = [dict(self.evidence["outcomes"][0],
+                                     reported_on="2026-12-11", settles_on=None)]
+        evidence["secondary_reports"] = [dict(self.evidence["secondary_reports"][0],
+                                               reported_on="2026-12-11", settles_on=None)]
+        result = EvidenceEngine(evidence, self.request).reconstruct()[0]
+        self.assertEqual(result["primary"]["status"], "unavailable")
+        self.assertIsNone(result["primary"]["value"])
+        self.assertEqual(result["secondary"]["status"], "unavailable")
+        self.assertIsNone(result["secondary"]["value"])
+
     def test_objective_specific_net_value(self):
         request = dict(self.request, objective="net_value",
                        outcome_value_usd="26", incentive_cost_usd="2")
