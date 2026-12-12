@@ -206,6 +206,7 @@ class EvidenceEngine:
                 "scope": scope,
                 "ad": ad,
                 "spend_observed_usd": round(spend, 4),
+                "spend_for_primary_usd": round(settled_spend, 4),
                 "primary": {
                     "name": primary_name,
                     "value": round(primary_value, 4) if primary_value is not None else None,
