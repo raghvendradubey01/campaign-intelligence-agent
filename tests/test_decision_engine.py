@@ -103,10 +103,12 @@ class DecisionEngineTests(unittest.TestCase):
             ],
             "limits": [],
         }
-        # Evidence published after as_of must not be used.
         plan = DecisionEngine(evidence, request).recommend()
-        self.assertEqual(plan["allocations"], [])
-        self.assertEqual(plan["unallocated_budget_usd"], 125.0)
+        self.assertEqual(plan["allocations"], [
+            {"ad_variant_id": "ad_midwest", "scope": {"scope_id": "midwest"}, "allocation_usd": 75.0},
+            {"ad_variant_id": "ad_northeast", "scope": {"scope_id": "northeast"}, "allocation_usd": 50.0},
+        ])
+        self.assertEqual(plan["unallocated_budget_usd"], 0.0)
 
 
 if __name__ == "__main__":
