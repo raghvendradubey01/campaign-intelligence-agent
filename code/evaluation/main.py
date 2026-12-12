@@ -1,16 +1,22 @@
-"""Run deterministic structural checks and produce a case-level audit report.
+"""Structural and mechanical constraint evaluator for generated campaign plans.
 
-This is a contract evaluator, not a semantic ground-truth scorer. It deliberately
-does not claim that an allocation is optimal without inspecting the source evidence.
+This evaluator checks the output contract, budget reconciliation, scope/ad caps,
+eligibility, and the evidence status of funded candidates. It does not claim to
+prove campaign-specific semantics or global optimality.
 """
 from __future__ import annotations
+
 import csv
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 CODE_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CODE_DIR))
+
+from data_store import CampaignData
+from constraint_engine import ConstraintEngine
 from output_validator import validate
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,42 +24,154 @@ DATA = ROOT / "starter" / "dataset"
 OUTPUT = ROOT / "output.csv"
 REPORT = Path(__file__).resolve().parent / "evaluation.md"
 
+
+def _json_array(row: dict[str, str], column: str) -> list[dict[str, Any]]:
+    value = json.loads(row[column])
+    if not isinstance(value, list):
+        raise ValueError(f"{column} must be a JSON array")
+    return value
+
+
+def _audit_case(request: dict[str, str], row: dict[str, str], store: CampaignData) -> list[str]:
+    errors: list[str] = []
+    case_id = request["case_id"]
+    try:
+        budget = float(request.get("budget_usd") or 0)
+        unallocated = float(row["unallocated_budget_usd"])
+        allocations = _json_array(row, "allocations_json")
+        metrics = _json_array(row, "decision_metrics_json")
+    except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+        return [f"{case_id}: cannot audit parsed output: {exc}"]
+
+    allocated_total = 0.0
+    scope_totals: dict[str, float] = {}
+    pair_totals: dict[tuple[str, str], float] = {}
+    metrics_by_pair = {
+        (str(m.get("ad_variant_id")), str(m.get("scope", {}).get("scope_id"))): m
+        for m in metrics
+    }
+
+    evidence = store.case_evidence(request)
+    constraints = ConstraintEngine(evidence, request["as_of"])
+    scopes = {str(s["scope_id"]): s for s in evidence["scopes"]}
+
+    for item in allocations:
+        try:
+            ad_id = str(item["ad_variant_id"])
+            scope_id = str(item["scope"]["scope_id"])
+            amount = float(item["allocation_usd"])
+        except (KeyError, TypeError, ValueError) as exc:
+            errors.append(f"{case_id}: malformed allocation: {exc}")
+            continue
+        if amount <= 0:
+            errors.append(f"{case_id}: non-positive allocation for {ad_id}/{scope_id}")
+            continue
+
+        allocated_total += amount
+        scope_totals[scope_id] = scope_totals.get(scope_id, 0.0) + amount
+        pair = (ad_id, scope_id)
+        pair_totals[pair] = pair_totals.get(pair, 0.0) + amount
+
+        scope = scopes.get(scope_id)
+        if scope is None:
+            errors.append(f"{case_id}: unknown scope {scope_id}")
+            continue
+        limit = constraints.candidate_limit(ad_id, scope)
+        if not limit["eligible"]:
+            errors.append(f"{case_id}: funded ineligible or blocked candidate {ad_id}/{scope_id}: {limit.get('blocked_reason')}")
+        metric = metrics_by_pair.get(pair)
+        if metric is None:
+            errors.append(f"{case_id}: missing decision metric for funded candidate {ad_id}/{scope_id}")
+        else:
+            primary = metric.get("primary") or {}
+            secondary = metric.get("secondary") or {}
+            if primary.get("status") != "confirmed":
+                errors.append(f"{case_id}: funded candidate {ad_id}/{scope_id} has non-confirmed primary evidence")
+            if secondary.get("status") != "confirmed" or secondary.get("meets_limit") is not True:
+                errors.append(f"{case_id}: funded candidate {ad_id}/{scope_id} has not proven its secondary limit")
+
+    if abs((allocated_total + unallocated) - budget) > 0.02:
+        errors.append(
+            f"{case_id}: budget does not reconcile (allocated {allocated_total:.2f} + "
+            f"unallocated {unallocated:.2f} != budget {budget:.2f})"
+        )
+
+    for scope_id, total in scope_totals.items():
+        cap = float(scopes[scope_id].get("max_spend_usd") or 0)
+        if total - cap > 0.02:
+            errors.append(f"{case_id}: scope {scope_id} exceeds shared cap {cap:.2f} with {total:.2f}")
+
+    for (ad_id, scope_id), total in pair_totals.items():
+        limit = constraints.candidate_limit(ad_id, scopes[scope_id])
+        ad_cap = limit.get("ad_cap_usd")
+        if ad_cap is not None and total - float(ad_cap) > 0.02:
+            errors.append(f"{case_id}: ad {ad_id} in {scope_id} exceeds ad cap {float(ad_cap):.2f}")
+
+    return errors
+
+
 def main() -> int:
     requests_path = DATA / "marketing_requests.csv"
     if not requests_path.exists():
-        raise SystemExit("Missing official dataset. Run: python scripts/bootstrap_dataset.py")
+        raise SystemExit("Missing official dataset. Run: py scripts/bootstrap_dataset.py")
     with requests_path.open("r", encoding="utf-8-sig", newline="") as handle:
         requests = list(csv.DictReader(handle))
     expected = {r["case_id"] for r in requests}
-    errors = validate(OUTPUT, expected)
+    structural_errors = validate(OUTPUT, expected)
 
-    output_rows = {}
+    output_rows: dict[str, dict[str, str]] = {}
     if OUTPUT.exists():
         with OUTPUT.open("r", encoding="utf-8-sig", newline="") as handle:
             output_rows = {r["case_id"]: r for r in csv.DictReader(handle)}
+
+    semantic_errors: list[str] = []
+    with CampaignData() as store:
+        for request in requests:
+            case_id = request["case_id"]
+            row = output_rows.get(case_id)
+            if row is None:
+                continue
+            semantic_errors.extend(_audit_case(request, row, store))
+
+    all_errors = structural_errors + semantic_errors
+    error_by_case: dict[str, list[str]] = {}
+    for error in all_errors:
+        case_id = error.split(":", 1)[0]
+        error_by_case.setdefault(case_id, []).append(error)
 
     lines = [
         "# Evaluation report",
         "",
         f"- Scored requests: {len(requests)}",
         f"- Output rows found: {len(output_rows)}",
-        f"- Structural issues: {len(errors)}",
+        f"- Structural issues: {len(structural_errors)}",
+        f"- Mechanical constraint issues: {len(semantic_errors)}",
         "",
-        "> This automated report checks output structure and case coverage only. It does not certify metric correctness, evidence quality, eligibility, or optimality.",
+        "> This evaluator checks output structure, budget arithmetic, eligible placements, published caps, and evidence status for funded candidates. It does not certify the correctness of campaign-specific terms, creative claims, A/B interpretation, or global optimality.",
         "",
-        "## Structural verdicts",
+        "## Per-case verdicts",
         "",
     ]
     for request in requests:
-        cid = request["case_id"]
-        case_errors = [e for e in errors if cid in e or "Header mismatch" in e or "Output file not found" in e]
-        status = "FAIL" if case_errors or cid not in output_rows else "STRUCTURE_PASS"
-        lines.append(f"- **{cid} — {status}**")
-    lines.extend(["", "## Findings", ""])
-    lines.extend([f"- {error}" for error in errors] or ["- No structural errors detected."])
+        case_id = request["case_id"]
+        if case_id not in output_rows:
+            status = "FAIL"
+            reason = "Missing output row."
+        elif error_by_case.get(case_id):
+            status = "FAIL"
+            reason = " ".join(error_by_case[case_id])
+        else:
+            status = "MECHANICAL_PASS"
+            reason = "Output and mechanical budget/eligibility/cap checks passed."
+        lines.append(f"- **{case_id} — {status}:** {reason}")
+
+    lines.extend(["", "## Global findings", ""])
+    lines.extend([f"- {error}" for error in all_errors] or ["- No structural or mechanical constraint errors detected."])
     REPORT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"Wrote {REPORT}")
-    return 1 if errors else 0
+    print(f"Structural issues: {len(structural_errors)}; mechanical issues: {len(semantic_errors)}")
+    return 1 if all_errors else 0
+
 
 if __name__ == "__main__":
     raise SystemExit(main())
