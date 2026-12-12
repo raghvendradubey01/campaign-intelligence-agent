@@ -10,12 +10,17 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
+ROOT = Path(__file__).resolve().parents[1]
+CODE_DIR = ROOT / "code"
+if str(CODE_DIR) not in sys.path:
+    sys.path.insert(0, str(CODE_DIR))
+
 from data_store import CampaignData
 
-ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "rule_audit_bundle.json"
 
 RULE_PATTERNS = {
