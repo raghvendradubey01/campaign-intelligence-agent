@@ -25,6 +25,16 @@ def _on_or_before(value: Any, cutoff: date) -> bool:
     return parsed is not None and parsed <= cutoff
 
 
+def _settled_by_cutoff(row: dict[str, Any], cutoff: date) -> bool:
+    """A null settlement date means no additional settlement delay is specified.
+
+    Reports are separately filtered by reported_on <= cutoff. An explicit
+    settlement date after the cutoff keeps the report pending.
+    """
+    settlement = row.get("settles_on")
+    return settlement in (None, "") or _on_or_before(settlement, cutoff)
+
+
 def _latest_per(rows: Iterable[dict[str, Any]], key_fields: tuple[str, ...],
                 date_field: str = "reported_on") -> list[dict[str, Any]]:
     """Keep the latest dated snapshot for each logical record key."""
@@ -137,7 +147,7 @@ class EvidenceEngine:
                 if report is None:
                     missing_outcome_report = True
                     continue
-                if _on_or_before(report.get("settles_on"), self.cutoff):
+                if _settled_by_cutoff(report, self.cutoff):
                     confirmed_count += int(report.get("count") or 0)
                     settled_spend += float(delivery.get("spend_usd") or 0)
                     outcome_evidence.append(str(report.get("report_id")))
