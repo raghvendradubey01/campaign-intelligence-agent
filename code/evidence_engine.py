@@ -70,7 +70,7 @@ class EvidenceEngine:
         for row in self.evidence.get("deliveries", []):
             scope = scope_by_id.get(row.get("scope_id"))
             delivery_day = _day(row.get("delivery_date"))
-            if scope is None or delivery_day is None or delivery_day > self.cutoff:
+            if scope is None or not row.get("ad_id") or delivery_day is None or delivery_day > self.cutoff:
                 continue
             if not bool(scope.get("eligible")):
                 continue
