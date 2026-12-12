@@ -95,6 +95,9 @@ class DecisionEngine:
         for item in candidates:
             evidence_refs_by_id[item["scope_id"]] = "Scope eligibility and published spend cap."
             evidence_refs_by_id[item["ad_variant_id"]] = "Ad catalog record for the candidate creative."
+            limit_id = item["limits"].get("ad_limit_id")
+            if limit_id:
+                evidence_refs_by_id[str(limit_id)] = "Active ad-specific spend or capacity limit published by the as_of cutoff."
             for source_id in item["evidence"]["outcome_report_ids"]:
                 evidence_refs_by_id[source_id] = "Settled qualifying-outcome report for the requested success event."
             for source_id in item["evidence"]["secondary_report_ids"]:
