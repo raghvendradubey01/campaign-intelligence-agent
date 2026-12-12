@@ -190,7 +190,7 @@ class DecisionEngine:
             rule = str(comparison.get("decision_rule") or "")
             if comparison.get("status") != "proposed" or not rule.startswith("Two-arm test estimate:"):
                 continue
-            cost_match = re.search(r"= USD ([\d,.]+)", rule)
+            cost_match = re.search(r"= USD ([\d,]+(?:\.\d{1,2})?)(?:\s|$)", rule)
             if not cost_match:
                 continue
             test_cost = float(cost_match.group(1).replace(",", ""))
