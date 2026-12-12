@@ -6,6 +6,7 @@ prove campaign-specific semantics or global optimality.
 """
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 import sys
@@ -21,9 +22,6 @@ from output_validator import validate
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "starter" / "dataset"
-OUTPUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "output.csv"
-REPORT_NAME = "baseline_evaluation.md" if OUTPUT.name.startswith("baseline") else "evaluation.md"
-REPORT = Path(__file__).resolve().parent / REPORT_NAME
 
 
 def _json_array(row: dict[str, str], column: str) -> list[dict[str, Any]]:
@@ -114,17 +112,25 @@ def _audit_case(request: dict[str, str], row: dict[str, str], store: CampaignDat
 
 
 def main() -> int:
-    requests_path = DATA / "marketing_requests.csv"
+    parser = argparse.ArgumentParser(description="Audit a generated campaign output CSV")
+    parser.add_argument("output", nargs="?", default=str(ROOT / "output.csv"), help="Output CSV to audit")
+    parser.add_argument("--sample", action="store_true", help="Audit against the 37 published sample requests")
+    args = parser.parse_args()
+    output_path = Path(args.output).resolve()
+    if args.sample:
+        requests_path = DATA / "sample_marketing_requests.csv"
+    else:
+        requests_path = DATA / "marketing_requests.csv"
     if not requests_path.exists():
         raise SystemExit("Missing official dataset. Run: py scripts/bootstrap_dataset.py")
     with requests_path.open("r", encoding="utf-8-sig", newline="") as handle:
         requests = list(csv.DictReader(handle))
     expected = {r["case_id"] for r in requests}
-    structural_errors = validate(OUTPUT, expected)
+    structural_errors = validate(output_path, expected)
 
     output_rows: dict[str, dict[str, str]] = {}
-    if OUTPUT.exists():
-        with OUTPUT.open("r", encoding="utf-8-sig", newline="") as handle:
+    if output_path.exists():
+        with output_path.open("r", encoding="utf-8-sig", newline="") as handle:
             output_rows = {r["case_id"]: r for r in csv.DictReader(handle)}
 
     semantic_errors: list[str] = []
@@ -170,8 +176,15 @@ def main() -> int:
 
     lines.extend(["", "## Global findings", ""])
     lines.extend([f"- {error}" for error in all_errors] or ["- No structural or mechanical constraint errors detected."])
-    REPORT.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"Wrote {REPORT}")
+    if args.sample and output_path.name.startswith("baseline"):
+        report_name = "baseline_sample_evaluation.md"
+    elif output_path.name.startswith("baseline"):
+        report_name = "baseline_evaluation.md"
+    else:
+        report_name = "evaluation.md"
+    report_path = Path(__file__).resolve().parent / report_name
+    report_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"Wrote {report_path}")
     print(f"Structural issues: {len(structural_errors)}; mechanical issues: {len(semantic_errors)}")
     return 1 if all_errors else 0
 
