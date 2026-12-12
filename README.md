@@ -4,7 +4,7 @@ A deterministic, evidence-first campaign budget decision engine for HackerRank O
 
 ## Current development status
 
-This repository contains the solution workspace and a safe dataset bootstrap/inspection layer. The scored allocation engine is being built against the official SQLite schemas and worked examples; do not treat this scaffold as a finished submission.
+This repository contains the dataset bootstrap, database profiling tools, a read-only evidence access layer, and an output contract validator. The scored allocation planner is still under development; do not treat this as a finished submission.
 
 ## Quick start (Windows)
 
@@ -15,6 +15,7 @@ py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 py scripts/bootstrap_dataset.py
 py scripts/inspect_data.py
+py scripts/deep_diagnose.py
 ```
 
 The bootstrap downloads the official public starter repository into `starter/` and preserves its files. It does not modify the dataset. The `starter/` directory is ignored by Git because it is the upstream challenge pack, not solution source.
@@ -29,7 +30,7 @@ Every decision must use the request's `as_of` cutoff, eligible scopes, ad/scope 
 
 ## Architecture
 
-- **Evidence layer:** read-only SQLite/CSV access, cutoff-aware report selection, campaign brief and creative retrieval.
+- **Evidence layer:** read-only SQLite/CSV access, case-scoped retrieval, campaign brief and creative records. Request-specific cutoff and settlement semantics are resolved by the planner.
 - **Decision layer:** deterministic metric reconstruction, eligibility and limit checks, objective-aware budget allocation.
 - **Explanation layer:** evidence references, completed A/B findings, and test proposals.
 - **Verification layer:** CSV/JSON contract checks and per-case evaluation.
