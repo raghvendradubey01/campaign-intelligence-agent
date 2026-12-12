@@ -46,7 +46,8 @@ def main() -> int:
     ]
     for request in requests:
         cid = request["case_id"]
-        status = "FAIL" if errors or cid not in output_rows else "STRUCTURE_PASS"
+        case_errors = [e for e in errors if cid in e or "Header mismatch" in e or "Output file not found" in e]
+        status = "FAIL" if case_errors or cid not in output_rows else "STRUCTURE_PASS"
         lines.append(f"- **{cid} — {status}**")
     lines.extend(["", "## Findings", ""])
     lines.extend([f"- {error}" for error in errors] or ["- No structural errors detected."])
