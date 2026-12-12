@@ -1,0 +1,141 @@
+"""Deterministic baseline budget ranking and allocation.
+
+This is a conservative generic policy. Campaign-specific signed terms,
+block bookings, shared inventory contracts, and test-feasibility rules must be
+resolved before this planner can be used for final scored submissions.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from constraint_engine import AllocationLedger, ConstraintEngine
+from evidence_engine import EvidenceEngine
+
+
+class DecisionEngine:
+    def __init__(self, evidence: dict[str, Any], request: dict[str, Any]):
+        self.evidence = evidence
+        self.request = request
+        self.metrics = EvidenceEngine(evidence, request).reconstruct()
+        self.constraints = ConstraintEngine(evidence, request["as_of"])
+
+    def _secondary_passes(self, item: dict[str, Any]) -> bool:
+        secondary_name = self.request.get("secondary_metric")
+        if not secondary_name:
+            return True
+        secondary = item["secondary"]
+        return secondary.get("status") == "confirmed" and secondary.get("meets_limit") is True
+
+    def _score(self, item: dict[str, Any]) -> float | None:
+        primary = item["primary"]
+        if primary.get("status") != "confirmed" or not self._secondary_passes(item):
+            return None
+        spend = float(item.get("spend_for_primary_usd") or 0)
+        if spend <= 0:
+            return None
+
+        objective = self.request.get("objective")
+        value = primary.get("value")
+        if value is None:
+            return None
+        value = float(value)
+
+        if objective == "cost_per_outcome":
+            return (1.0 / value) if value > 0 else None
+        if objective == "max_confirmed_outcomes":
+            return (value / spend) if value > 0 else None
+        if objective == "net_value":
+            return (value / spend) if value > 0 else None
+        return None
+
+    def recommend(self) -> dict[str, Any]:
+        try:
+            budget = float(self.request.get("budget_usd") or 0)
+        except (TypeError, ValueError):
+            raise ValueError("Request budget_usd must be numeric")
+        if budget < 0:
+            raise ValueError("Request budget_usd cannot be negative")
+
+        ledger = AllocationLedger(budget)
+        candidates = []
+        for item in self.metrics:
+            limits = self.constraints.candidate_limit(item["ad_variant_id"], item["scope"])
+            score = self._score(item)
+            candidates.append({
+                **item,
+                "limits": limits,
+                "eligible": limits.get("eligible", False) and score is not None,
+                "rank_score": score,
+            })
+
+        ranked = sorted(
+            (item for item in candidates if item["eligible"]),
+            key=lambda item: (-float(item["rank_score"]), item["ad_variant_id"], item["scope_id"]),
+        )
+
+        allocations = []
+        for item in ranked:
+            amount = ledger.allocate(item)
+            if amount <= 0:
+                continue
+            allocations.append({
+                "ad_variant_id": item["ad_variant_id"],
+                "scope": {"scope_id": item["scope_id"]},
+                "allocation_usd": amount,
+            })
+
+        decision_metrics = []
+        for item in candidates:
+            decision_metrics.append({
+                "ad_variant_id": item["ad_variant_id"],
+                "scope": {"scope_id": item["scope_id"]},
+                "spend_usd": item["spend_observed_usd"],
+                "qualifying_outcomes": item["primary"].get("confirmed_outcomes"),
+                "primary": {
+                    "name": item["primary"]["name"],
+                    "value": item["primary"]["value"],
+                    "unit": item["primary"]["unit"],
+                    "status": item["primary"]["status"],
+                },
+                "secondary": {
+                    "name": item["secondary"]["name"],
+                    "value": item["secondary"]["value"],
+                    "unit": item["secondary"]["unit"],
+                    "status": item["secondary"]["status"],
+                    "operator": item["secondary"]["operator"],
+                    "limit": item["secondary"]["limit"],
+                    "meets_limit": item["secondary"]["meets_limit"],
+                },
+            })
+
+        funded = [f'{a["ad_variant_id"]} in {a["scope"]["scope_id"]} (USD {a["allocation_usd"]:.2f})'
+                  for a in allocations]
+        if funded:
+            rationale = (
+                "Baseline allocation ranked only settled qualifying outcomes and confirmed "
+                "secondary-limit passes, then applied the shared budget, scope cap, and "
+                "ad/scope cap. Funded: " + "; ".join(funded) + "."
+            )
+        else:
+            rationale = (
+                "No placement had both settled qualifying-outcome evidence and a confirmed "
+                "secondary-metric pass under the currently resolved spend constraints; "
+                "the budget remains unallocated."
+            )
+
+        return {
+            "allocations": allocations,
+            "unallocated_budget_usd": round(ledger.remaining_budget, 2),
+            "decision_metrics": decision_metrics,
+            "creative_recommendations": [],
+            "comparisons": [],
+            "evidence_refs": [],
+            "rationale": rationale,
+            "diagnostics": {
+                "candidate_count": len(candidates),
+                "ranked_candidate_count": len(ranked),
+                "funded_candidate_count": len(allocations),
+                "policy": "generic_baseline",
+                "requires_campaign_specific_review": True,
+            },
+        }
