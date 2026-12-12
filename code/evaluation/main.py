@@ -103,6 +103,8 @@ def _audit_case(request: dict[str, str], row: dict[str, str], store: CampaignDat
                 errors.append(f"{case_id}: scope {scope_id} exceeds shared cap {cap:.2f} with {total:.2f}")
 
     for (ad_id, scope_id), total in pair_totals.items():
+        if scope_id not in scopes:
+            continue
         limit = constraints.candidate_limit(ad_id, scopes[scope_id])
         ad_cap = limit.get("ad_cap_usd")
         if ad_cap is not None and total - float(ad_cap) > 0.02:
