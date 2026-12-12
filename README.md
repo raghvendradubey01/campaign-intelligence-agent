@@ -4,7 +4,7 @@ A deterministic, evidence-first campaign budget decision engine for HackerRank O
 
 ## Current development status
 
-This repository contains the dataset bootstrap, database profiling tools, a read-only evidence access layer, and an output contract validator. The scored allocation planner is still under development; do not treat this as a finished submission. The evidence engine has synthetic unit tests, but has not yet been executed against the full local challenge dataset.
+This repository contains a deterministic evidence engine, constraint-aware allocation baseline, comparison and creative analysis, campaign-specific rule handlers, dataset diagnostics, and an output contract validator. It is still a development build, not a finished submission: the complete 500-request run and every official sample must be revalidated locally before submission.
 
 ## Quick start (Windows)
 
@@ -36,11 +36,11 @@ Every decision must use the request's `as_of` cutoff, eligible scopes, ad/scope 
 ## Architecture
 
 - **Evidence layer:** read-only SQLite/CSV access, case-scoped retrieval, campaign brief and creative records. `code/evidence_engine.py` applies the request cutoff, filters to the exact qualifying outcome event and outcome stage, and distinguishes confirmed, pending, partial-window, and unavailable evidence.
-- **Constraint layer:** `code/constraint_engine.py` applies only limits published and effective by `as_of`, blocks zero remaining capacity, and maintains shared scope and ad/scope spend caps through an allocation ledger. Signed terms and campaign-specific booking rules still need dedicated handlers.
-- **Decision layer:** `code/decision_engine.py` contains a conservative generic ranking/allocation baseline. It is not yet the final campaign-aware planner.
-- **Comparison layer:** `code/comparison_engine.py` reconstructs completed A/B arms from delivery-linked reports using the same cutoff and settlement rules. It avoids attributing multi-variable tests to one isolated creative element.
-- **Creative layer:** `code/creative_engine.py` uses timestamped video-segment CTA engagement to propose a measurable opening-shot test. It does not infer unseen visual content; image/copy interpretation and campaign-specific creative briefs remain in progress.
-- **Explanation layer:** evidence references, completed A/B findings, and supported video test proposals are generated.
+- **Constraint layer:** `code/constraint_engine.py` applies only limits published and effective by `as_of`, blocks zero remaining capacity, and enforces scope, ad/scope, and explicitly stated cross-ad shared caps in one allocation ledger.
+- **Decision layer:** `code/decision_engine.py` ranks settled outcomes, applies confirmed secondary-metric gates, recognizes explicit minimum-outcome thresholds, and uses signed per-ad contribution-per-unit terms when their effective date is in force. Feasible signed test costs can be reserved after current rollout allocations.
+- **Comparison layer:** `code/comparison_engine.py` reconstructs completed A/B arms, excludes audited refill deliveries from arm totals, flags cross-list deduplication limitations, rejects funnel-only benchmark extracts, and prices supported two-arm tests against signed recipient-capacity and reporting windows.
+- **Creative layer:** `code/creative_engine.py` uses timestamped video-segment CTA engagement, respects signed storefront artwork crop/caption clearances, and proposes a follow-up test only when the request's settled-zero condition is met. It does not infer unseen visual content.
+- **Explanation layer:** evidence references, assignment-audit caveats, signed-term references, completed A/B findings, and supported test proposals are generated.
 - **Verification layer:** CSV/JSON contract checks plus budget reconciliation, scope eligibility, cap checks, and funded-evidence checks in `code/evaluation/main.py`.
 - **Optional LLM:** qualitative creative interpretation only; never the source of arithmetic or unsupported performance claims.
 
@@ -68,7 +68,7 @@ The case inspection command prints a diagnostic evidence and active-spend-limit 
 
 ## Campaign-specific rule audit
 
-The scored requests include signed placements, fixed block bookings, shared caps, booking deadlines, paid test proposals, peer benchmarks, and pending/zero-result edge cases. Before implementing those rules, export a small representative bundle from the local official dataset:
+The scored requests include signed placements, fixed block bookings, shared caps, booking deadlines, paid test proposals, peer benchmarks, and pending/zero-result edge cases. To inspect or extend the campaign-specific rules, export a representative bundle from the local official dataset:
 
 ```powershell
 py scripts/export_rule_audit.py
