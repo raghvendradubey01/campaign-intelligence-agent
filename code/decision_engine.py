@@ -188,13 +188,13 @@ class DecisionEngine:
         rollout_allocated = round(sum(float(a["allocation_usd"]) for a in allocations), 2)
         for comparison in comparisons:
             rule = str(comparison.get("decision_rule") or "")
-            if comparison.get("status") != "proposed" or not rule.startswith("Two-arm test estimate:"):
+            if comparison.get("status") != "proposed" or not rule.lstrip().startswith("Two-arm test estimate:"):
                 continue
-            cost_match = re.search(r"= USD ([\d,]+(?:\.\d{1,2})?)\.", rule)
+            cost_match = re.search(r"= USD ([\d,]+(?:\.\d{1,2})?)", rule)
             if not cost_match:
                 continue
             test_cost = float(cost_match.group(1).replace(",", ""))
-            schedule_feasible = rule.endswith(": feasible.")
+            schedule_feasible = "feasible." in rule.lower() and "not feasible." not in rule.lower()
             if schedule_feasible and test_cost <= ledger.remaining_budget:
                 reserved_test_budget = test_cost
                 comparison["decision_rule"] += (
