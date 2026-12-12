@@ -7,6 +7,7 @@ resolved before this planner can be used for final scored submissions.
 from __future__ import annotations
 
 from typing import Any
+import re
 
 from constraint_engine import AllocationLedger, ConstraintEngine
 from evidence_engine import EvidenceEngine
@@ -19,9 +20,21 @@ class DecisionEngine:
         self.evidence = evidence
         self.request = request
         self.metrics = EvidenceEngine(evidence, request).reconstruct()
-        self.constraints = ConstraintEngine(evidence, request["as_of"])
+        self.constraints = ConstraintEngine(evidence, request["as_of"], request)
+        self.signed_unit_contributions = self._parse_signed_unit_contributions(request.get("question", ""))
         self.comparison_analysis = ComparisonEngine(evidence, request).analyze()
         self.creative_analysis = CreativeEngine(evidence, request).recommend()
+
+    @staticmethod
+    def _parse_signed_unit_contributions(question: str) -> dict[str, float]:
+        """Extract only explicitly signed per-qualifying-unit terms."""
+        if "signed contribution terms" not in question.lower():
+            return {}
+        terms: dict[str, float] = {}
+        pattern = re.compile(r"\$\s*([\d,]+(?:\.\d+)?)\s*(?:per qualifying unit\s+)?for\s+(ad_\d+)", re.IGNORECASE)
+        for match in pattern.finditer(question):
+            terms[match.group(2)] = float(match.group(1).replace(",", ""))
+        return terms
 
     def _secondary_passes(self, item: dict[str, Any]) -> bool:
         secondary_name = self.request.get("secondary_metric")
@@ -49,6 +62,15 @@ class DecisionEngine:
         if objective == "max_confirmed_outcomes":
             return (value / spend) if value > 0 else None
         if objective == "net_value":
+            signed_unit_value = self.signed_unit_contributions.get(str(item["ad_variant_id"]))
+            if signed_unit_value is not None:
+                outcomes = primary.get("confirmed_outcomes")
+                if outcomes is None:
+                    outcomes = primary.get("value")
+                if outcomes is None:
+                    return None
+                # Signed unit contribution already reflects returns and credits.
+                return (float(outcomes) * signed_unit_value) - spend
             return (value / spend) if value > 0 else None
         return None
 
@@ -67,6 +89,7 @@ class DecisionEngine:
             score = self._score(item)
             candidates.append({
                 **item,
+                "signed_unit_contribution_usd": self.signed_unit_contributions.get(str(item["ad_variant_id"])),
                 "limits": limits,
                 "eligible": limits.get("eligible", False) and score is not None,
                 "rank_score": score,
@@ -133,8 +156,14 @@ class DecisionEngine:
             rationale = (
                 "Baseline allocation ranked only settled qualifying outcomes and confirmed "
                 "secondary-limit passes, then applied the shared budget, scope cap, and "
-                "ad/scope cap. Funded: " + "; ".join(funded) + "."
+                "ad/scope cap, and any explicitly signed cross-ad cap. Funded: " + "; ".join(funded) + "."
             )
+            signed_terms = [
+                f'{ad_id}: USD {amount:.2f} per qualifying unit'
+                for ad_id, amount in sorted(self.signed_unit_contributions.items())
+            ]
+            if signed_terms:
+                rationale += " Signed contribution terms applied (already net of returns/credits): " + "; ".join(signed_terms) + "."
         else:
             rationale = (
                 "No placement had both settled qualifying-outcome evidence and a confirmed "
