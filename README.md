@@ -64,3 +64,14 @@ py code/main.py --inspect-case case_01
 ```
 
 The case inspection command prints a diagnostic evidence and active-spend-limit summary. First run the 37 published samples with `py code/main.py --build-baseline --sample-only`, then audit them using `py code/evaluation/main.py baseline_sample_output.csv --sample`. Compare the generated allocation and metric decisions with HackerRank's published worked plans using `py scripts/compare_sample_output.py baseline_sample_output.csv`. Review every mismatch before moving to the 500 scored requests. The 500-request diagnostic run is `py code/main.py --build-baseline`, followed by `py code/evaluation/main.py baseline_output.csv`. These baseline files are for review, not submission. Do not submit the current development build as a completed solution.
+
+
+## Campaign-specific rule audit
+
+The scored requests include signed placements, fixed block bookings, shared caps, booking deadlines, paid test proposals, peer benchmarks, and pending/zero-result edge cases. Before implementing those rules, export a small representative bundle from the local official dataset:
+
+```powershell
+py scripts/export_rule_audit.py
+```
+
+This creates `rule_audit_bundle.json` locally (ignored/generated diagnostic data; do not commit it). Upload that file in the project chat so the rule handlers can be designed against the actual campaign briefs and source records rather than guessed from question wording.
