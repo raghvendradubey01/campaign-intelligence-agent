@@ -100,7 +100,8 @@ def build_baseline(output_path: Path, sample_only: bool = False) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Campaign evidence and baseline planner")
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--inspect-case", help="Inspect one case, e.g. case_01")
+    group.add_argument("--inspect-case", help="Inspect one scored request from marketing_requests.csv")
+    group.add_argument("--inspect-sample-case", help="Inspect one published sample request, e.g. case_01")
     group.add_argument("--build-baseline", action="store_true",
                        help="Build a diagnostic baseline CSV")
     parser.add_argument("--sample-only", action="store_true",
@@ -117,6 +118,42 @@ def main() -> int:
 
     if args.inspect_case:
         return inspect_case(args.inspect_case)
+    if args.inspect_sample_case:
+        sample_path = DATA_DIR / "sample_marketing_requests.csv"
+        with sample_path.open("r", encoding="utf-8-sig", newline="") as sample_file:
+            sample_requests = list(csv.DictReader(sample_file))
+        request = next((row for row in sample_requests if row.get("case_id") == args.inspect_sample_case), None)
+        if request is None:
+            print(f"Unknown sample case_id: {args.inspect_sample_case}")
+            print("Available sample IDs: " + ", ".join(row["case_id"] for row in sample_requests[:10]))
+            return 2
+        with CampaignData() as store:
+            evidence = store.case_evidence(request)
+        metrics = EvidenceEngine(evidence, request).reconstruct()
+        constraints = ConstraintEngine(evidence, request.get("as_of"))
+        summary = {
+            "case_id": args.inspect_sample_case,
+            "as_of": request.get("as_of"),
+            "objective": request.get("objective"),
+            "success_event": request.get("success_event"),
+            "eligible_scopes": sum(1 for s in evidence["scopes"] if bool(s.get("eligible"))),
+            "retrieved_deliveries": len(evidence["deliveries"]),
+            "ad_scope_metric_records": [
+                {
+                    "ad_variant_id": item["ad_variant_id"],
+                    "scope_id": item["scope_id"],
+                    "spend_observed_usd": item["spend_observed_usd"],
+                    "primary": item["primary"],
+                    "secondary": item["secondary"],
+                    "spend_limits": constraints.candidate_limit(item["ad_variant_id"], item["scope"]),
+                    "evidence": item["evidence"],
+                }
+                for item in metrics
+            ],
+            "note": "Published sample evidence preview only; not a final allocation recommendation.",
+        }
+        print(json.dumps(summary, indent=2, ensure_ascii=False))
+        return 0
     if args.build_baseline:
         if args.sample_only:
             default_path = ROOT / "baseline_sample_output.csv"
@@ -133,7 +170,8 @@ def main() -> int:
     print(f"Found {len(list(DATA_DIR.glob('*.sqlite')))} SQLite databases.")
     print("Cutoff-aware evidence, spend constraints, objective ranking, and A/B analysis are available.")
     print("Run unit tests: py -m unittest discover -s tests -v")
-    print("Inspect a case: py code/main.py --inspect-case case_01")
+    print("Inspect a scored case: py code/main.py --inspect-case <case_id>")
+    print("Inspect a published sample: py code/main.py --inspect-sample-case case_01")
     print("Build 37-case sample baseline: py code/main.py --build-baseline --sample-only")
     print("Build all 500 diagnostic cases: py code/main.py --build-baseline")
     print("No final output.csv generated: campaign-specific rules and creative proposals are still in development.")
