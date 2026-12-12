@@ -159,6 +159,8 @@ class EvidenceEngine:
                 else:
                     primary_value = (settled_spend / confirmed_count) if confirmed_count > 0 else None
                     primary_name, primary_unit = "cost_per_outcome", "USD"
+                    if confirmed_count == 0:
+                        primary_status = "unavailable"
             elif has_pending_outcome:
                 primary_status, primary_value = "pending", None
                 primary_name, primary_unit = "cost_per_outcome", "USD"
@@ -214,7 +216,7 @@ class EvidenceEngine:
                     "operator": operator,
                     "limit": limit,
                     "meets_limit": _operator_pass(secondary_value, operator, limit)
-                        if limit is not None else None,
+                        if limit is not None and secondary_status == "confirmed" else None,
                     "numerator": numerator if secondary_evidence else None,
                     "denominator": denominator if secondary_evidence else None,
                     "window_days": sorted(window_days),
