@@ -45,13 +45,15 @@ def _audit_case(request: dict[str, str], row: dict[str, str], store: CampaignDat
     allocated_total = 0.0
     scope_totals: dict[str, float] = {}
     pair_totals: dict[tuple[str, str], float] = {}
+    shared_cap_totals: dict[str, float] = {}
+    shared_cap_details: dict[str, dict[str, Any]] = {}
     metrics_by_pair = {
         (str(m.get("ad_variant_id")), str(m.get("scope", {}).get("scope_id"))): m
         for m in metrics
     }
 
     evidence = store.case_evidence(request)
-    constraints = ConstraintEngine(evidence, request["as_of"])
+    constraints = ConstraintEngine(evidence, request["as_of"], request)
     scopes = {str(s["scope_id"]): s for s in evidence["scopes"]}
 
     for item in allocations:
@@ -76,6 +78,10 @@ def _audit_case(request: dict[str, str], row: dict[str, str], store: CampaignDat
             errors.append(f"{case_id}: unknown scope {scope_id}")
             continue
         limit = constraints.candidate_limit(ad_id, scope)
+        for shared_cap in limit.get("shared_caps", []):
+            cap_id = str(shared_cap["shared_cap_id"])
+            shared_cap_totals[cap_id] = shared_cap_totals.get(cap_id, 0.0) + amount
+            shared_cap_details[cap_id] = shared_cap
         if not limit["eligible"]:
             errors.append(f"{case_id}: funded ineligible or blocked candidate {ad_id}/{scope_id}: {limit.get('blocked_reason')}")
         metric = metrics_by_pair.get(pair)
@@ -109,6 +115,15 @@ def _audit_case(request: dict[str, str], row: dict[str, str], store: CampaignDat
         ad_cap = limit.get("ad_cap_usd")
         if ad_cap is not None and total - float(ad_cap) > 0.02:
             errors.append(f"{case_id}: ad {ad_id} in {scope_id} exceeds ad cap {float(ad_cap):.2f}")
+
+    for cap_id, total in shared_cap_totals.items():
+        cap = shared_cap_details[cap_id]
+        ceiling = float(cap["max_spend_usd"])
+        if total - ceiling > 0.02:
+            errors.append(
+                f"{case_id}: cross-ad shared cap {cap_id} for "
+                f"{', '.join(cap['ad_ids'])} is {ceiling:.2f}, allocated {total:.2f}"
+            )
 
     return errors
 
