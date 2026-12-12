@@ -166,7 +166,6 @@ class EvidenceEngine:
                         primary_status = "unavailable"
             elif has_pending_outcome:
                 primary_status, primary_value = "pending", None
-                primary_name, primary_unit = "cost_per_outcome", "USD"
             else:
                 primary_status, primary_value = "unavailable", None
                 # Keep the objective-specific metric name even when evidence is pending.
