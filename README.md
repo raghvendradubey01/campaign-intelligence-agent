@@ -18,6 +18,7 @@ py scripts/inspect_data.py
 py scripts/deep_diagnose.py
 py -m unittest discover -s tests -v
 py code/main.py --inspect-case case_01
+py code/evaluation/main.py
 ```
 
 The bootstrap downloads the official public starter repository into `starter/` and preserves its files. It does not modify the dataset. The `starter/` directory is ignored by Git because it is the upstream challenge pack, not solution source.
@@ -33,9 +34,10 @@ Every decision must use the request's `as_of` cutoff, eligible scopes, ad/scope 
 ## Architecture
 
 - **Evidence layer:** read-only SQLite/CSV access, case-scoped retrieval, campaign brief and creative records. `code/evidence_engine.py` applies the request cutoff, filters to the exact qualifying outcome event and outcome stage, and distinguishes confirmed, pending, partial-window, and unavailable evidence.
-- **Decision layer:** objective-aware metric reconstruction is in progress. Allocation, signed terms, shared caps, and campaign-specific booking constraints are not yet complete.
+- **Constraint layer:** `code/constraint_engine.py` applies only limits published and effective by `as_of`, blocks zero remaining capacity, and maintains shared scope and ad/scope spend caps through an allocation ledger. Signed terms and campaign-specific booking rules still need dedicated handlers.
+- **Decision layer:** `code/decision_engine.py` contains a conservative generic ranking/allocation baseline. It is not yet the final campaign-aware planner.
 - **Explanation layer:** evidence references, completed A/B findings, and test proposals.
-- **Verification layer:** CSV/JSON contract checks and per-case evaluation.
+- **Verification layer:** CSV/JSON contract checks plus budget reconciliation, scope eligibility, cap checks, and funded-evidence checks in `code/evaluation/main.py`.
 - **Optional LLM:** qualitative creative interpretation only; never the source of arithmetic or unsupported performance claims.
 
 ## Official references
@@ -57,4 +59,4 @@ py -m unittest discover -s tests -v
 py code/main.py --inspect-case case_01
 ```
 
-The case inspection command prints a diagnostic evidence summary only. It does not create an allocation or a submission CSV. Do not submit the current development build as a completed solution.
+The case inspection command prints a diagnostic evidence and active-spend-limit summary only. It does not create an allocation or a submission CSV. The evaluator command requires a generated root `output.csv`. Do not submit the current development build as a completed solution.
