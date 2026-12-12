@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
+import re
 from typing import Any
 
 
@@ -32,11 +33,41 @@ class ConstraintEngine:
     unit is not specified by the source schema.
     """
 
-    def __init__(self, evidence: dict[str, Any], as_of: str):
+    def __init__(self, evidence: dict[str, Any], as_of: str, request: dict[str, Any] | None = None):
         self.evidence = evidence
+        self.request = request or {}
         self.cutoff = _date(as_of)
         if self.cutoff is None:
             raise ValueError("A valid ISO as_of date is required")
+        self.shared_caps = self._parse_shared_caps(self.request.get("question", ""))
+
+    def _parse_shared_caps(self, question: str) -> list[dict[str, Any]]:
+        """Read explicitly stated, dated cross-ad caps from the client request."""
+        group_match = re.search(r"shared cap covers (.+?) together", question, re.IGNORECASE)
+        if not group_match:
+            return []
+        ad_ids = list(dict.fromkeys(re.findall(r"ad_\d+", group_match.group(1), re.IGNORECASE)))
+        if len(ad_ids) < 2:
+            return []
+        pattern = re.compile(
+            r"shared cap published and effective on (\d{4}-\d{2}-\d{2})\s+(?:was|is)\s+\$?([\d,]+(?:\.\d+)?)",
+            re.IGNORECASE,
+        )
+        dated_caps = []
+        for match in pattern.finditer(question):
+            effective = _date(match.group(1))
+            amount = _number(match.group(2).replace(",", ""))
+            if effective and amount is not None and effective <= self.cutoff:
+                dated_caps.append((effective, amount))
+        if not dated_caps:
+            return []
+        effective, amount = max(dated_caps, key=lambda item: item[0])
+        return [{
+            "shared_cap_id": "shared:" + "|".join(sorted(ad_ids)),
+            "ad_ids": ad_ids,
+            "max_spend_usd": amount,
+            "effective_on": effective.isoformat(),
+        }]
 
     def _active_limit(self, ad_id: str, scope_id: str) -> dict[str, Any] | None:
         active = []
@@ -63,7 +94,7 @@ class ConstraintEngine:
             return {
                 "eligible": False, "max_allocation_usd": 0.0,
                 "blocked_reason": "scope_not_eligible", "scope_cap_usd": _number(scope.get("max_spend_usd")),
-                "ad_cap_usd": None, "ad_limit_id": None,
+                "ad_cap_usd": None, "ad_limit_id": None, "shared_caps": [],
             }
 
         scope_cap = _number(scope.get("max_spend_usd"))
@@ -78,6 +109,7 @@ class ConstraintEngine:
                 "blocked_reason": limit.get("reason") or "no_remaining_capacity",
                 "scope_cap_usd": scope_cap, "ad_cap_usd": ad_cap,
                 "ad_limit_id": limit_id, "remaining_capacity": remaining_capacity,
+                "shared_caps": [cap for cap in self.shared_caps if str(ad_id) in cap["ad_ids"]],
             }
 
         caps = [value for value in (scope_cap, ad_cap) if value is not None]
@@ -98,6 +130,7 @@ class ConstraintEngine:
             "ad_cap_usd": ad_cap,
             "ad_limit_id": limit_id,
             "remaining_capacity": remaining_capacity,
+            "shared_caps": [cap for cap in self.shared_caps if str(ad_id) in cap["ad_ids"]],
         }
 
 
@@ -111,6 +144,7 @@ class AllocationLedger:
         self.remaining_budget = float(budget_usd)
         self.scope_spend: dict[str, float] = {}
         self.ad_scope_spend: dict[tuple[str, str], float] = {}
+        self.shared_cap_spend: dict[str, float] = {}
 
     def allocate(self, candidate: dict[str, Any], requested_usd: float | None = None) -> float:
         if not candidate.get("eligible"):
@@ -136,6 +170,10 @@ class AllocationLedger:
         ceilings = [self.remaining_budget, scope_remaining, ad_remaining]
         if candidate_cap is not None:
             ceilings.append(max(0.0, float(candidate_cap) - self.ad_scope_spend.get(pair, 0.0)))
+        shared_caps = limits.get("shared_caps", [])
+        for shared_cap in shared_caps:
+            cap_id = str(shared_cap["shared_cap_id"])
+            ceilings.append(max(0.0, float(shared_cap["max_spend_usd"]) - self.shared_cap_spend.get(cap_id, 0.0)))
         amount = min(ceilings)
         if requested_usd is not None:
             amount = min(amount, max(0.0, float(requested_usd)))
@@ -143,4 +181,7 @@ class AllocationLedger:
         self.remaining_budget = round(self.remaining_budget - amount, 2)
         self.scope_spend[scope_id] = self.scope_spend.get(scope_id, 0.0) + amount
         self.ad_scope_spend[pair] = self.ad_scope_spend.get(pair, 0.0) + amount
+        for shared_cap in shared_caps:
+            cap_id = str(shared_cap["shared_cap_id"])
+            self.shared_cap_spend[cap_id] = self.shared_cap_spend.get(cap_id, 0.0) + amount
         return amount
