@@ -80,7 +80,7 @@ class EvidenceEngineTests(unittest.TestCase):
     def test_objective_specific_confirmed_outcome_count(self):
         request = dict(self.request, objective="max_confirmed_outcomes")
         result = EvidenceEngine(self.evidence, request).reconstruct()[0]
-        self.assertEqual(result["primary"]["name"], "confirmed_outcomes")
+        self.assertEqual(result["primary"]["name"], "max_confirmed_outcomes")
         self.assertEqual(result["primary"]["value"], 10.0)
 
 
