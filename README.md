@@ -4,7 +4,7 @@ A deterministic, evidence-first campaign budget decision engine for HackerRank O
 
 ## Current development status
 
-This repository contains the dataset bootstrap, database profiling tools, a read-only evidence access layer, and an output contract validator. The scored allocation planner is still under development; do not treat this as a finished submission.
+This repository contains the dataset bootstrap, database profiling tools, a read-only evidence access layer, and an output contract validator. The scored allocation planner is still under development; do not treat this as a finished submission. The evidence engine has synthetic unit tests, but has not yet been executed against the full local challenge dataset.
 
 ## Quick start (Windows)
 
@@ -16,6 +16,8 @@ py -m venv .venv
 py scripts/bootstrap_dataset.py
 py scripts/inspect_data.py
 py scripts/deep_diagnose.py
+py -m unittest discover -s tests -v
+py code/main.py --inspect-case case_01
 ```
 
 The bootstrap downloads the official public starter repository into `starter/` and preserves its files. It does not modify the dataset. The `starter/` directory is ignored by Git because it is the upstream challenge pack, not solution source.
@@ -30,8 +32,8 @@ Every decision must use the request's `as_of` cutoff, eligible scopes, ad/scope 
 
 ## Architecture
 
-- **Evidence layer:** read-only SQLite/CSV access, case-scoped retrieval, campaign brief and creative records. Request-specific cutoff and settlement semantics are resolved by the planner.
-- **Decision layer:** deterministic metric reconstruction, eligibility and limit checks, objective-aware budget allocation.
+- **Evidence layer:** read-only SQLite/CSV access, case-scoped retrieval, campaign brief and creative records. `code/evidence_engine.py` applies the request cutoff, filters to the exact qualifying outcome event and outcome stage, and distinguishes confirmed, pending, partial-window, and unavailable evidence.
+- **Decision layer:** objective-aware metric reconstruction is in progress. Allocation, signed terms, shared caps, and campaign-specific booking constraints are not yet complete.
 - **Explanation layer:** evidence references, completed A/B findings, and test proposals.
 - **Verification layer:** CSV/JSON contract checks and per-case evaluation.
 - **Optional LLM:** qualitative creative interpretation only; never the source of arithmetic or unsupported performance claims.
@@ -44,3 +46,15 @@ Every decision must use the request's `as_of` cutoff, eligible scopes, ad/scope 
 ## Security
 
 Never commit API keys, `.env`, credentials, private traces, or generated submission artifacts. The final `output.csv`, `code.zip`, and `chat_transcript.zip` should be reviewed and submitted through the official HackerRank flow, not assumed to be GitHub deliverables.
+
+
+## Evidence inspection (development)
+
+After bootstrapping the official dataset, run:
+
+```powershell
+py -m unittest discover -s tests -v
+py code/main.py --inspect-case case_01
+```
+
+The case inspection command prints a diagnostic evidence summary only. It does not create an allocation or a submission CSV. Do not submit the current development build as a completed solution.
