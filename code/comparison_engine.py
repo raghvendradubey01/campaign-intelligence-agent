@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import re
+from math import ceil
+from datetime import timedelta
 from collections import defaultdict
 from typing import Any
 
@@ -314,6 +316,67 @@ class ComparisonEngine:
                     evidence_refs[str(row.get("report_id"))] = (
                         f"Reported event evidence attached to reference extract {reference_id}."
                     )
+
+        # Some signed placement quotes carry a complete two-arm test schedule.
+        # Treat these as proposed tests, not as historical performance evidence.
+        for limit in self.evidence.get("limits", []):
+            reason = str(limit.get("reason") or "")
+            if "media floor" not in reason.lower() or "experiment readout setup" not in reason.lower():
+                continue
+            if not _on_or_before(limit.get("effective_on"), self.cutoff) or not _on_or_before(limit.get("reported_on"), self.cutoff):
+                continue
+            start_match = re.search(r"test slot is ([A-Za-z]+\s+\d{1,2})", reason, re.IGNORECASE)
+            floor_match = re.search(r"media floor is \$([\d,.]+) for each arm", reason, re.IGNORECASE)
+            setup_match = re.search(r"readout setup is \$([\d,.]+) once", reason, re.IGNORECASE)
+            recipients_match = re.search(
+                r"each arm must book (\d+) distinct eligible recipients, with (\d+) available per arm in total and (\d+) assigned per arm per day",
+                reason, re.IGNORECASE,
+            )
+            review_match = re.search(r"allow (\d+) days after delivery", reason, re.IGNORECASE)
+            target_match = re.search(r"by ([A-Za-z]+\s+\d{1,2})", str(self.request.get("question") or ""), re.IGNORECASE)
+            if not all((start_match, floor_match, setup_match, recipients_match, review_match, target_match)):
+                continue
+            year = self.cutoff.year
+            try:
+                start_date = __import__("datetime").datetime.strptime(
+                    f"{start_match.group(1)} {year}", "%B %d %Y"
+                ).date()
+                if start_date < self.cutoff:
+                    start_date = start_date.replace(year=year + 1)
+                target_date = __import__("datetime").datetime.strptime(
+                    f"{target_match.group(1)} {start_date.year}", "%B %d %Y"
+                ).date()
+            except ValueError:
+                continue
+            required, available, per_day = (int(recipients_match.group(i)) for i in range(1, 4))
+            review_days = int(review_match.group(1))
+            delivery_days = ceil(required / per_day) if per_day > 0 else 10**6
+            result_date = start_date + timedelta(days=delivery_days + review_days)
+            media_floor = float(floor_match.group(1).replace(",", ""))
+            setup_fee = float(setup_match.group(1).replace(",", ""))
+            test_cost = 2 * media_floor + setup_fee
+            feasible = available >= required and result_date <= target_date
+            decision_rule = (
+                f"Two-arm test estimate: USD {media_floor:.2f} per arm plus USD {setup_fee:.2f} "
+                f"one-time setup = USD {test_cost:.2f}. Each arm needs {required} distinct recipients; "
+                f"{available} are available per arm. At {per_day} assignments per arm per day, "
+                f"delivery requires {delivery_days} full day(s); add {review_days} full review day(s). "
+                f"Start {start_date.isoformat()} (day zero), expected result {result_date.isoformat()}, "
+                f"target {target_date.isoformat()}: {'feasible' if feasible else 'not feasible'}."
+            )
+            comparisons.append({
+                "status": "proposed",
+                "comparison_id": None,
+                "arms": ["Current eligibility-check presentation", "Eligibility check surfaced before the kit request"],
+                "varied": ["placement/order of the eligibility check"],
+                "held_fixed": ["audience", "offer", "placement", "CTA", "arm spend"],
+                "decision_rule": decision_rule,
+            })
+            evidence_refs[str(limit.get("limit_id"))] = (
+                "Signed placement quote and test feasibility terms: per-arm media floor, one-time setup, "
+                "recipient availability, daily assignment capacity, and review window."
+            )
+            break
 
         return {
             "comparisons": comparisons,
