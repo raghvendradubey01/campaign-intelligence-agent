@@ -200,8 +200,9 @@ class DecisionEngine:
                 comparison["decision_rule"] += (
                     f" Budget check: current rollout allocations USD {rollout_allocated:.2f}; "
                     f"reserve USD {test_cost:.2f} for this test; combined commitments "
-                    f"USD {rollout_allocated + test_cost:.2f} of USD {budget:.2f}, leaving "
-                    f"USD {ledger.remaining_budget - test_cost:.2f} unallocated."
+                    f"USD {rollout_allocated + test_cost:.2f} of USD {budget:.2f}; "
+                    f"USD {test_cost:.2f} is earmarked within the remaining "
+                    f"USD {ledger.remaining_budget:.2f} unallocated budget."
                 )
             else:
                 comparison["decision_rule"] += (
@@ -209,7 +210,10 @@ class DecisionEngine:
                     f"current rollout allocations; no test budget has been reserved."
                 )
 
-        unallocated_after_reserve = round(ledger.remaining_budget - reserved_test_budget, 2)
+        # A proposed test reserve is not an actual placement allocation. Keep it inside
+        # unallocated_budget_usd so the output budget still reconciles; the comparison
+        # records the earmark separately until the test is formally allocated.
+        unallocated_after_reserve = round(ledger.remaining_budget, 2)
         funded = [f'{a["ad_variant_id"]} in {a["scope"]["scope_id"]} (USD {a["allocation_usd"]:.2f})'
                   for a in allocations]
         if funded:
