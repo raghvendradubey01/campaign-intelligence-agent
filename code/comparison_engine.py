@@ -332,7 +332,10 @@ class ComparisonEngine:
                 r"each arm must book (\d+) distinct eligible recipients, with (\d+) available per arm in total and (\d+) assigned per arm per day",
                 reason, re.IGNORECASE,
             )
-            review_match = re.search(r"allow (\d+) days after delivery", reason, re.IGNORECASE)
+            review_match = re.search(
+                r"allow (\d+|one|two|three|four|five|six|seven|eight|nine|ten) days after delivery",
+                reason, re.IGNORECASE,
+            )
             target_match = re.search(r"by ([A-Za-z]+\s+\d{1,2})", str(self.request.get("question") or ""), re.IGNORECASE)
             if not all((start_match, floor_match, setup_match, recipients_match, review_match, target_match)):
                 continue
@@ -349,7 +352,11 @@ class ComparisonEngine:
             except ValueError:
                 continue
             required, available, per_day = (int(recipients_match.group(i)) for i in range(1, 4))
-            review_days = int(review_match.group(1))
+            review_token = review_match.group(1).lower()
+            review_days = {
+                "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+                "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+            }.get(review_token, int(review_token) if review_token.isdigit() else 0)
             delivery_days = ceil(required / per_day) if per_day > 0 else 10**6
             result_date = start_date + timedelta(days=delivery_days + review_days)
             media_floor = float(floor_match.group(1).replace(",", ""))
@@ -368,7 +375,7 @@ class ComparisonEngine:
                 "status": "proposed",
                 "comparison_id": None,
                 "arms": ["Current eligibility-check presentation", "Eligibility check surfaced before the kit request"],
-                "varied": ["placement/order of the eligibility check"],
+                "varied": ["message sequence: show the eligibility check before the kit request"],
                 "held_fixed": ["audience", "offer", "placement", "CTA", "arm spend"],
                 "decision_rule": decision_rule,
             })
