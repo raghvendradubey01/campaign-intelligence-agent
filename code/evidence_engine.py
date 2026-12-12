@@ -144,7 +144,7 @@ class EvidenceEngine:
 
             objective = self.request.get("objective")
             if objective == "max_confirmed_outcomes":
-                primary_name, primary_unit = "confirmed_outcomes", "count"
+                primary_name, primary_unit = "max_confirmed_outcomes", "count"
             elif objective == "net_value":
                 primary_name, primary_unit = "net_value", "USD"
             else:
