@@ -1,28 +1,80 @@
-"""Campaign agent entry point (development scaffold).
+"""Campaign Intelligence Agent CLI.
 
-The evidence/decision engine is intentionally not allowed to fabricate plans.
-Until the schema-aware planner is implemented, this command performs an input
-preflight and exits with actionable instructions rather than emitting a fake CSV.
+The current CLI supports data preflight and case-level evidence inspection.
+It intentionally does not emit a scored output.csv until allocation and
+campaign-specific constraint policies have been validated.
 """
+from __future__ import annotations
+
+import argparse
+import json
 from pathlib import Path
-import subprocess
-import sys
+
+from data_store import CampaignData
+from evidence_engine import EvidenceEngine
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "starter" / "dataset"
+DATA_DIR = ROOT / "starter" / "dataset"
+
+
+def inspect_case(case_id: str) -> int:
+    with CampaignData() as store:
+        requests = store.requests()
+        request = next((row for row in requests if row.get("case_id") == case_id), None)
+        if request is None:
+            print(f"Unknown case_id: {case_id}")
+            return 2
+        evidence = store.case_evidence(request)
+        metrics = EvidenceEngine(evidence, request).reconstruct()
+
+    summary = {
+        "case_id": case_id,
+        "as_of": request.get("as_of"),
+        "objective": request.get("objective"),
+        "success_event": request.get("success_event"),
+        "eligible_scopes": sum(1 for s in evidence["scopes"] if bool(s.get("eligible"))),
+        "retrieved_deliveries": len(evidence["deliveries"]),
+        "ad_scope_metric_records": [
+            {
+                "ad_variant_id": item["ad_variant_id"],
+                "scope_id": item["scope_id"],
+                "spend_observed_usd": item["spend_observed_usd"],
+                "primary": item["primary"],
+                "secondary": item["secondary"],
+                "evidence": item["evidence"],
+            }
+            for item in metrics
+        ],
+        "note": "Evidence preview only; this is not an allocation recommendation.",
+    }
+    print(json.dumps(summary, indent=2, ensure_ascii=False))
+    return 0
+
 
 def main() -> int:
-    requests = DATA / "marketing_requests.csv"
-    databases = sorted(DATA.glob("*.sqlite"))
-    if not requests.exists():
+    parser = argparse.ArgumentParser(description="Campaign evidence preflight and inspection")
+    parser.add_argument("--inspect-case", help="Inspect one case, e.g. case_01")
+    args = parser.parse_args()
+
+    requests_path = DATA_DIR / "marketing_requests.csv"
+    if not requests_path.exists():
         print("Official challenge data not found.")
-        print("Run: python scripts/bootstrap_dataset.py")
+        print("Run: py scripts/bootstrap_dataset.py")
         return 2
-    print(f"Found scored request file: {requests}")
-    print(f"Found {len(databases)} SQLite databases.")
-    print("Next: run python scripts/inspect_data.py and implement the schema-aware evidence planner.")
-    print("No output.csv was generated: a placeholder plan would be misleading.")
-    return 2
+
+    if args.inspect_case:
+        return inspect_case(args.inspect_case)
+
+    with CampaignData() as store:
+        requests = store.requests()
+    print(f"Found {len(requests)} scored requests.")
+    print(f"Found {len(list(DATA_DIR.glob('*.sqlite')))} SQLite databases.")
+    print("Cutoff-aware evidence reconstruction is available.")
+    print("Run unit tests: py -m unittest discover -s tests -v")
+    print("Inspect a case: py code/main.py --inspect-case case_01")
+    print("No output.csv generated: allocation and campaign-specific constraints are still in development.")
+    return 0
+
 
 if __name__ == "__main__":
     raise SystemExit(main())
