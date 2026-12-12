@@ -90,7 +90,7 @@ class DecisionEngineTests(unittest.TestCase):
         }
         plan = DecisionEngine(evidence, request).recommend()
         self.assertEqual(plan["allocations"][0]["ad_variant_id"], "ad_09")
-        self.assertEqual(DecisionEngine._parse_signed_unit_contributions(request["question"]), {"ad_09": 22.0, "ad_11": 25.0})
+        self.assertEqual(DecisionEngine._parse_signed_unit_contributions(request["question"], request["as_of"]), {"ad_09": 22.0, "ad_11": 25.0})
 
     def test_net_value_prefers_higher_net_contribution_per_spend(self):
         request = {
