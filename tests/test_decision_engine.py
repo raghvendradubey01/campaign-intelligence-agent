@@ -63,7 +63,7 @@ class DecisionEngineTests(unittest.TestCase):
     def test_net_value_prefers_higher_net_contribution_per_spend(self):
         request = {
             "case_id": "case_net",
-            "as_of": "2026-12-10",
+            "as_of": "2026-12-16",
             "budget_usd": "125",
             "objective": "net_value",
             "outcome_value_usd": "26",
