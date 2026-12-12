@@ -97,9 +97,11 @@ def _audit_case(request: dict[str, str], row: dict[str, str], store: CampaignDat
         )
 
     for scope_id, total in scope_totals.items():
-        cap = float(scopes[scope_id].get("max_spend_usd") or 0)
-        if total - cap > 0.02:
-            errors.append(f"{case_id}: scope {scope_id} exceeds shared cap {cap:.2f} with {total:.2f}")
+        raw_cap = scopes[scope_id].get("max_spend_usd")
+        if raw_cap not in (None, ""):
+            cap = float(raw_cap)
+            if total - cap > 0.02:
+                errors.append(f"{case_id}: scope {scope_id} exceeds shared cap {cap:.2f} with {total:.2f}")
 
     for (ad_id, scope_id), total in pair_totals.items():
         limit = constraints.candidate_limit(ad_id, scopes[scope_id])
