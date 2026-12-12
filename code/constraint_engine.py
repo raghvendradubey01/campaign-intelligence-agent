@@ -1,0 +1,146 @@
+"""As-of-aware spend and inventory constraints for ad/scope candidates."""
+from __future__ import annotations
+
+from datetime import date
+from typing import Any
+
+
+def _date(value: Any) -> date | None:
+    if value in (None, ""):
+        return None
+    try:
+        return date.fromisoformat(str(value)[:10])
+    except (TypeError, ValueError):
+        return None
+
+
+def _number(value: Any) -> float | None:
+    if value in (None, ""):
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+class ConstraintEngine:
+    """Resolve published scope and ad-specific limits without future leakage.
+
+    Scope max_spend_usd is shared by all ads in that scope. An active ad limit
+    can further restrict one ad/scope pair. remaining_capacity is treated only
+    as a zero-capacity blocker; it is not converted into dollars because its
+    unit is not specified by the source schema.
+    """
+
+    def __init__(self, evidence: dict[str, Any], as_of: str):
+        self.evidence = evidence
+        self.cutoff = _date(as_of)
+        if self.cutoff is None:
+            raise ValueError("A valid ISO as_of date is required")
+
+    def _active_limit(self, ad_id: str, scope_id: str) -> dict[str, Any] | None:
+        active = []
+        for row in self.evidence.get("limits", []):
+            if str(row.get("ad_id")) != str(ad_id) or str(row.get("scope_id")) != str(scope_id):
+                continue
+            effective = _date(row.get("effective_on"))
+            reported = _date(row.get("reported_on"))
+            if effective is None or reported is None:
+                continue
+            if effective <= self.cutoff and reported <= self.cutoff:
+                active.append(row)
+        if not active:
+            return None
+        active.sort(key=lambda row: (
+            _date(row.get("effective_on")) or date.min,
+            _date(row.get("reported_on")) or date.min,
+        ))
+        return active[-1]
+
+    def candidate_limit(self, ad_id: str, scope: dict[str, Any]) -> dict[str, Any]:
+        scope_id = str(scope.get("scope_id"))
+        if not bool(scope.get("eligible")):
+            return {
+                "eligible": False, "max_allocation_usd": 0.0,
+                "blocked_reason": "scope_not_eligible", "scope_cap_usd": _number(scope.get("max_spend_usd")),
+                "ad_cap_usd": None, "ad_limit_id": None,
+            }
+
+        scope_cap = _number(scope.get("max_spend_usd"))
+        limit = self._active_limit(ad_id, scope_id)
+        ad_cap = _number(limit.get("max_spend_usd")) if limit else None
+        remaining_capacity = _number(limit.get("remaining_capacity")) if limit else None
+        limit_id = limit.get("limit_id") if limit else None
+
+        if limit is not None and remaining_capacity == 0:
+            return {
+                "eligible": False, "max_allocation_usd": 0.0,
+                "blocked_reason": limit.get("reason") or "no_remaining_capacity",
+                "scope_cap_usd": scope_cap, "ad_cap_usd": ad_cap,
+                "ad_limit_id": limit_id, "remaining_capacity": remaining_capacity,
+            }
+
+        caps = [value for value in (scope_cap, ad_cap) if value is not None]
+        max_allocation = min(caps) if caps else None
+        if max_allocation is not None and max_allocation <= 0:
+            return {
+                "eligible": False, "max_allocation_usd": 0.0,
+                "blocked_reason": limit.get("reason") if limit else "zero_spend_cap",
+                "scope_cap_usd": scope_cap, "ad_cap_usd": ad_cap,
+                "ad_limit_id": limit_id, "remaining_capacity": remaining_capacity,
+            }
+
+        return {
+            "eligible": True,
+            "max_allocation_usd": max_allocation,
+            "blocked_reason": None,
+            "scope_cap_usd": scope_cap,
+            "ad_cap_usd": ad_cap,
+            "ad_limit_id": limit_id,
+            "remaining_capacity": remaining_capacity,
+        }
+
+
+class AllocationLedger:
+    """Apply shared budget, scope caps, and ad/scope caps to ranked candidates."""
+
+    def __init__(self, budget_usd: float):
+        if budget_usd < 0:
+            raise ValueError("Budget cannot be negative")
+        self.initial_budget = float(budget_usd)
+        self.remaining_budget = float(budget_usd)
+        self.scope_spend: dict[str, float] = {}
+        self.ad_scope_spend: dict[tuple[str, str], float] = {}
+
+    def allocate(self, candidate: dict[str, Any], requested_usd: float | None = None) -> float:
+        if not candidate.get("eligible"):
+            return 0.0
+        ad_id = str(candidate["ad_variant_id"])
+        scope_id = str(candidate["scope_id"])
+        limits = candidate["limits"]
+        if not limits.get("eligible"):
+            return 0.0
+
+        scope_cap = limits.get("scope_cap_usd")
+        ad_cap = limits.get("ad_cap_usd")
+        scope_remaining = (
+            max(0.0, float(scope_cap) - self.scope_spend.get(scope_id, 0.0))
+            if scope_cap is not None else self.remaining_budget
+        )
+        pair = (ad_id, scope_id)
+        ad_remaining = (
+            max(0.0, float(ad_cap) - self.ad_scope_spend.get(pair, 0.0))
+            if ad_cap is not None else self.remaining_budget
+        )
+        candidate_cap = limits.get("max_allocation_usd")
+        ceilings = [self.remaining_budget, scope_remaining, ad_remaining]
+        if candidate_cap is not None:
+            ceilings.append(max(0.0, float(candidate_cap) - self.ad_scope_spend.get(pair, 0.0)))
+        amount = min(ceilings)
+        if requested_usd is not None:
+            amount = min(amount, max(0.0, float(requested_usd)))
+        amount = round(amount, 2)
+        self.remaining_budget = round(self.remaining_budget - amount, 2)
+        self.scope_spend[scope_id] = self.scope_spend.get(scope_id, 0.0) + amount
+        self.ad_scope_spend[pair] = self.ad_scope_spend.get(pair, 0.0) + amount
+        return amount
