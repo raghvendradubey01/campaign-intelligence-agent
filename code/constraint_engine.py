@@ -122,6 +122,35 @@ class ConstraintEngine:
                     "signed_visual_clearance_failed: signed handoff requires the dark device hero; "
                     "the silver-device render is not approved"
                 )
+        if "artwork must show a team, project or key-level ownership breakdown" in reason:
+            if "team_project_ownership_breakdown" not in tags:
+                return (
+                    "signed_visual_clearance_failed: artwork must show a team, project, or key-level "
+                    "ownership breakdown"
+                )
+            cta = str(self.ad_catalog.get(str(ad_id), {}).get("cta") or "").strip().lower()
+            if cta != "learn more":
+                return "signed_cta_clearance_failed: this awareness placement requires the low-commitment Learn More CTA"
+        if "da hong pao with cap only" in reason or "single served cocoa-topped cup" in reason:
+            if (
+                "single_served_cup" not in tags
+                or "cocoa_topped_cup" not in tags
+                or "two_served_drinks" in tags
+                or "matcha_hero" in tags
+            ):
+                return (
+                    "signed_visual_clearance_failed: placement allows only one cocoa-topped Da Hong Pao cup; "
+                    "two-drink or matcha-hero artwork is not approved"
+                )
+        if "must show the exact e-tech electric trim in the artwork itself" in reason:
+            if "e_tech_electric_trim_visible" not in tags:
+                return (
+                    "signed_visual_clearance_failed: artwork itself must visibly show the exact "
+                    "Kangoo E-Tech Electric trim; caption alone is insufficient"
+                )
+            cta = str(self.ad_catalog.get(str(ad_id), {}).get("cta") or "").strip().lower()
+            if cta != "book now":
+                return "signed_cta_clearance_failed: this direct-booking flight requires Book Now"
         return None
 
     @staticmethod
