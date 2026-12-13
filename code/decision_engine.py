@@ -142,6 +142,34 @@ class DecisionEngine:
             })
         return recommendations
 
+    @staticmethod
+    def _filter_creative_recommendations(
+        recommendations: list[dict[str, Any]], funded_ad_ids: set[str]
+    ) -> list[dict[str, Any]]:
+        filtered = [
+            item for item in recommendations
+            if item.get("element") != "Panchvati storefront image and crop"
+            or str(item.get("ad_variant_id")) in funded_ad_ids
+        ]
+        specific_ad_ids = {
+            str(item.get("ad_variant_id"))
+            for item in filtered
+            if item.get("element") != "placement-required creative cue"
+        }
+        result = []
+        seen: set[tuple[str, str]] = set()
+        for item in filtered:
+            ad_id = str(item.get("ad_variant_id") or "")
+            element = str(item.get("element") or "")
+            if element == "placement-required creative cue" and ad_id in specific_ad_ids:
+                continue
+            key = (ad_id, element)
+            if key in seen:
+                continue
+            seen.add(key)
+            result.append(item)
+        return result
+
     def recommend(self) -> dict[str, Any]:
         try:
             budget = float(self.request.get("budget_usd") or 0)
@@ -182,13 +210,9 @@ class DecisionEngine:
         placement_recommendations = self._placement_cue_recommendations(allocations)
         creative_recommendations = list(self.creative_analysis["recommendations"]) + placement_recommendations
         funded_ad_ids = {str(item.get("ad_variant_id")) for item in allocations}
-        creative_recommendations = [
-            item for item in creative_recommendations
-            if item.get("element") != "Panchvati storefront image and crop"
-            or str(item.get("ad_variant_id")) in funded_ad_ids
-        ]
-        placement_recommendations = self._placement_cue_recommendations(allocations)
-        creative_recommendations = list(self.creative_analysis["recommendations"]) + placement_recommendations
+        creative_recommendations = self._filter_creative_recommendations(
+            creative_recommendations, funded_ad_ids
+        )
         decision_metrics = []
         evidence_refs_by_id: dict[str, str] = {}
         for ref in self.comparison_analysis["evidence_refs"] + self.creative_analysis["evidence_refs"]:
