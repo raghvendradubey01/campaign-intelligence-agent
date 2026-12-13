@@ -60,6 +60,8 @@ class DecisionEngineTests(unittest.TestCase):
         self.assertEqual(plan["unallocated_budget_usd"], 30.0)
         self.assertEqual(plan["diagnostics"]["ranked_candidate_count"], 1)
         self.assertIn("15.00% observed; limit <= 8.00%", plan["rationale"])
+        self.assertIn("Unallocated budget: USD 30.00 remains", plan["rationale"])
+        self.assertIn("scope_a: USD 30.00 of USD 30.00", plan["rationale"])
 
     def test_feasible_signed_test_budget_is_reserved_after_rollout(self):
         request = {
