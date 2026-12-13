@@ -51,7 +51,7 @@ class ComparisonEngineTests(unittest.TestCase):
         self.assertEqual(len(result["comparisons"]), 1)
         comparison = result["comparisons"][0]
         self.assertEqual(comparison["arms"], ["arm_01", "arm_02"])
-        self.assertEqual(comparison["varied"], ["composition", "flavor"])
+        self.assertEqual(comparison["varied"], ["composition", "flavor", "product presentation: two-drink matcha set versus single Da Hong Pao cup"])
         self.assertIn("Multiple elements varied", comparison["finding"])
         self.assertIn("cost_per_outcome=2.00 USD", comparison["finding"])
         self.assertIn("cost_per_outcome=3.00 USD", comparison["finding"])
