@@ -176,6 +176,52 @@ class DecisionEngineTests(unittest.TestCase):
             {},
         )
 
+
+    def test_explicit_placement_cue_filters_candidates_and_generates_recommendation(self):
+        request = {
+            "case_id": "case_placement_cue",
+            "as_of": "2026-03-14",
+            "budget_usd": "50",
+            "objective": "cost_per_outcome",
+            "success_event": "first_app_session",
+            "secondary_metric": "invalid_signup_rate",
+            "secondary_operator": "<=",
+            "secondary_limit_pct": "10",
+            "question": "Placement approval requires the shipped creative to use football-season first-app-session explainer.",
+        }
+        evidence = {
+            "scopes": [{"scope_id": "scope_1", "eligible": 1, "max_spend_usd": 50}],
+            "ads": [
+                {"ad_id": "ad_64", "ad_copy": "New to the DraftKings fantasy app? See what the first session looks like.",
+                 "cta": "Learn More", "media_path": "media/draftkings/football-season-app.jpg"},
+                {"ad_id": "ad_63", "ad_copy": "Battle Royale is back. Pick your players.",
+                 "cta": "Play Now", "media_path": "media/draftkings/battle-royale.jpg"},
+            ],
+            "deliveries": [
+                {"delivery_id": "d64", "scope_id": "scope_1", "ad_id": "ad_64", "delivery_date": "2026-03-01", "spend_usd": 40},
+                {"delivery_id": "d63", "scope_id": "scope_1", "ad_id": "ad_63", "delivery_date": "2026-03-01", "spend_usd": 40},
+            ],
+            "outcomes": [
+                {"report_id": "o64", "delivery_id": "d64", "event": "first_app_session", "stage": "outcome",
+                 "count": 20, "reported_on": "2026-03-10", "settles_on": "2026-03-11"},
+                {"report_id": "o63", "delivery_id": "d63", "event": "first_app_session", "stage": "outcome",
+                 "count": 30, "reported_on": "2026-03-10", "settles_on": "2026-03-11"},
+            ],
+            "secondary_reports": [
+                {"report_id": "s64", "delivery_id": "d64", "metric": "invalid_signup_rate",
+                 "numerator": 1, "denominator": 50, "window_days": 2, "reported_on": "2026-03-10", "settles_on": "2026-03-11"},
+                {"report_id": "s63", "delivery_id": "d63", "metric": "invalid_signup_rate",
+                 "numerator": 1, "denominator": 50, "window_days": 2, "reported_on": "2026-03-10", "settles_on": "2026-03-11"},
+            ],
+            "limits": [],
+        }
+        plan = DecisionEngine(evidence, request).recommend()
+        self.assertEqual([item["ad_variant_id"] for item in plan["allocations"]], ["ad_64"])
+        rec = next(item for item in plan["creative_recommendations"] if item["element"] == "placement-required creative cue")
+        self.assertEqual(rec["ad_variant_id"], "ad_64")
+        self.assertIn("football-season first-app-session explainer", rec["proposed_change"])
+        self.assertIn("ad_64", {item["source_id"] for item in plan["evidence_refs"]})
+
     def test_net_value_prefers_higher_net_contribution_per_spend(self):
         request = {
             "case_id": "case_net",

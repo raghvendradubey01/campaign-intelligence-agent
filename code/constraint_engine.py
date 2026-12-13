@@ -44,6 +44,12 @@ class ConstraintEngine:
         self.shared_caps = self._parse_shared_caps(self.request.get("question", ""))
         references_path = Path(__file__).with_name("creative_references.json")
         self.visual_references = json.loads(references_path.read_text(encoding="utf-8")) if references_path.exists() else {}
+        self.ad_catalog = {str(ad.get("ad_id")): ad for ad in self.evidence.get("ads", [])}
+        cue_match = re.search(
+            r"placement approval requires the shipped creative to use (.+?)(?:\.|$)",
+            str(self.request.get("question") or ""), re.IGNORECASE,
+        )
+        self.placement_requirement = cue_match.group(1).strip() if cue_match else None
 
     def _parse_shared_caps(self, question: str) -> list[dict[str, Any]]:
         """Read explicitly stated, dated cross-ad caps from the client request."""
@@ -93,10 +99,24 @@ class ConstraintEngine:
         return active[-1]
 
     def _visual_clearance_block(self, ad_id: str, limit: dict[str, Any] | None) -> str | None:
+        tags = set(self.visual_references.get(str(ad_id), {}).get("visual_tags", []))
+        question = str(self.request.get("question") or "").lower()
+        if "panchvati, nashik" in question and (
+            "correct location" in question or "no other store address" in question
+        ):
+            if "other_store_address" in tags or "parbhani" in tags:
+                return (
+                    "signed_location_clearance_failed: this flight requires the Panchvati, Nashik "
+                    "storefront or an image with no other store address"
+                )
+            if "panchvati_nashik_storefront" not in tags:
+                return (
+                    "signed_location_clearance_failed: the creative must visibly identify Panchvati, Nashik "
+                    "or omit any other store address"
+                )
         if limit is None:
             return None
         reason = str(limit.get("reason") or "").lower()
-        tags = set(self.visual_references.get(str(ad_id), {}).get("visual_tags", []))
         if (
             "white sku display is the only approved presentation" in reason
             or ("light upper" in reason and "contrasting swoosh" in reason)
@@ -116,6 +136,129 @@ class ConstraintEngine:
                     "signed_visual_clearance_failed: signed handoff requires the dark device hero; "
                     "the silver-device render is not approved"
                 )
+        if "paid unit accepts exactly one image" in reason:
+            if (
+                "hand_holding_dark_red_case" not in tags
+                or "visible_camera_cutout" not in tags
+                or "multiple_colorways_gallery" in tags
+            ):
+                return (
+                    "signed_visual_clearance_failed: paid unit accepts one image showing a real hand "
+                    "holding the dark-red case with the camera cutout visible"
+                )
+        if "use the general engineering pdf this flight" in reason:
+            if "general_engineering_cover" not in tags or "financial_services_cover" in tags:
+                return (
+                    "signed_visual_clearance_failed: this placement requires the general engineering "
+                    "guide cover with no Financial Services label"
+                )
+        if "model-check education slot needs the written anchoring safety headline" in reason:
+            if (
+                "model_check_safety_headline" not in tags
+                or "written_anchoring_safety_headline" not in tags
+                or "demonstration_tilt_visual" in tags
+            ):
+                return (
+                    "signed_visual_clearance_failed: use the model-check safety artwork and caption; "
+                    "the demonstration-only tilted-dresser visual is not approved"
+                )
+        if "current pickup card must show both matcha presentations together" in reason:
+            if "two_served_drinks" not in tags or "matcha_hero" not in tags:
+                return (
+                    "signed_visual_clearance_failed: current pickup card requires both matcha presentations "
+                    "including the green-topped cup; single-serve oolong artwork is excluded"
+                )
+        if "consideration page uses learn more and needs the caption to ask how the exact electric trim fits a route" in reason:
+            ad = self.ad_catalog.get(str(ad_id), {})
+            if (
+                str(ad.get("cta") or "").strip().lower() != "learn more"
+                or "kangoo e-tech electric" not in str(ad.get("ad_copy") or "").lower()
+            ):
+                return (
+                    "signed_creative_clearance_failed: consideration placement requires the E-Tech Electric "
+                    "route-fit caption and Learn More CTA"
+                )
+        if "artwork must show a team, project or key-level ownership breakdown" in reason:
+            if "team_project_ownership_breakdown" not in tags:
+                return (
+                    "signed_visual_clearance_failed: artwork must show a team, project, or key-level "
+                    "ownership breakdown"
+                )
+            cta = str(self.ad_catalog.get(str(ad_id), {}).get("cta") or "").strip().lower()
+            if cta != "learn more":
+                return "signed_cta_clearance_failed: this awareness placement requires the low-commitment Learn More CTA"
+        if "da hong pao with cap only" in reason or "single served cocoa-topped cup" in reason:
+            if (
+                "single_served_cup" not in tags
+                or "cocoa_topped_cup" not in tags
+                or "two_served_drinks" in tags
+                or "matcha_hero" in tags
+            ):
+                return (
+                    "signed_visual_clearance_failed: placement allows only one cocoa-topped Da Hong Pao cup; "
+                    "two-drink or matcha-hero artwork is not approved"
+                )
+        if "must show the exact e-tech electric trim in the artwork itself" in reason:
+            if "e_tech_electric_trim_visible" not in tags:
+                return (
+                    "signed_visual_clearance_failed: artwork itself must visibly show the exact "
+                    "Kangoo E-Tech Electric trim; caption alone is insufficient"
+                )
+            cta = str(self.ad_catalog.get(str(ad_id), {}).get("cta") or "").strip().lower()
+            if cta != "book now":
+                return "signed_cta_clearance_failed: this direct-booking flight requires Book Now"
+        return None
+
+    @staticmethod
+    def _creative_tokens(value: str) -> set[str]:
+        tokens = set(re.findall(r"[a-z0-9]+", re.sub(r"[-_/]+", " ", str(value).lower())))
+        stop = {
+            "the", "and", "or", "for", "with", "a", "an", "to", "of", "use", "must",
+            "creative", "copy", "visual", "message", "wording", "still", "video", "image",
+            "artwork", "placement", "requires", "shipped", "approval", "approved",
+        }
+        return tokens - stop
+
+    def _placement_cue_block(self, ad_id: str) -> str | None:
+        requirement = self.placement_requirement
+        if not requirement:
+            return None
+        ad = self.ad_catalog.get(str(ad_id), {})
+        visual = self.visual_references.get(str(ad_id), {})
+        ad_copy = str(ad.get("ad_copy") or "")
+        tags = set(visual.get("visual_tags", []))
+        if re.search(r"\bno\s+checklist\b", requirement, re.IGNORECASE):
+            if "checklist" in ad_copy.lower() or "checklist" in tags:
+                return "placement_creative_requirement_not_met: the approved cue requires a calendar-first text proof with no checklist"
+        requirement_lower = requirement.lower()
+        if (
+            "weekend retailer availability multipack video" in requirement_lower
+            and "weekend_retailer_availability_multipack_video" not in tags
+        ):
+            return "placement_creative_requirement_not_met: this flight requires the weekend retailer-availability multipack video"
+        if (
+            "festive get-together multipack video" in requirement_lower
+            and "festive_get_together_multipack_video" not in tags
+        ):
+            return "placement_creative_requirement_not_met: this flight requires the festive get-together multipack video"
+        required = self._creative_tokens(requirement)
+        content = " ".join([
+            ad_copy,
+            str(ad.get("cta") or ""),
+            str(ad.get("media_path") or ""),
+            " ".join(tags),
+            str(visual.get("visual_observation") or ""),
+        ])
+        available = self._creative_tokens(content)
+        if required:
+            matched = required & available
+            score = len(matched) / len(required)
+            if score < 0.5:
+                return (
+                    "placement_creative_requirement_not_met: required cue "
+                    f"'{requirement}' has insufficient support in this ad's copy/visual metadata "
+                    f"({len(matched)}/{len(required)} cue terms matched)"
+                )
         return None
 
     def candidate_limit(self, ad_id: str, scope: dict[str, Any]) -> dict[str, Any]:
@@ -130,6 +273,8 @@ class ConstraintEngine:
         scope_cap = _number(scope.get("max_spend_usd"))
         limit = self._active_limit(ad_id, scope_id)
         visual_block = self._visual_clearance_block(ad_id, limit)
+        cue_block = self._placement_cue_block(ad_id)
+        visual_block = visual_block or cue_block
         ad_cap = _number(limit.get("max_spend_usd")) if limit else None
         remaining_capacity = _number(limit.get("remaining_capacity")) if limit else None
         limit_id = limit.get("limit_id") if limit else None

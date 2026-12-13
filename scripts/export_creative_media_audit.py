@@ -25,34 +25,36 @@ def build_archive(bundle_path: Path, data_dir: Path, output_path: Path) -> dict[
             evidence = case.get("evidence", {})
             ads = list(evidence.get("ads", [])) + list(evidence.get("peer_ads", []))
             for ad in ads:
-                media_path = str(ad.get("media_path") or "").strip()
-                if not media_path:
-                    continue
-                source = (data_root / media_path).resolve()
-                if data_root not in source.parents:
-                    raise ValueError(f"Media path escapes dataset directory: {media_path}")
-                key = (case_id, media_path)
-                if key in written:
-                    continue
-                written.add(key)
-                record = {
-                    "case_id": case_id,
-                    "ad_id": ad.get("ad_id"),
-                    "brand": ad.get("brand"),
-                    "ad_source": ad.get("ad_source"),
-                    "ad_copy": ad.get("ad_copy"),
-                    "cta": ad.get("cta"),
-                    "media_path": media_path,
-                }
-                if source.is_file():
-                    archive_name = f"media_audit/{case_id}/{media_path}"
-                    archive.write(source, archive_name)
-                    record["archive_path"] = archive_name
-                    record["status"] = "included"
-                else:
-                    record["archive_path"] = None
-                    record["status"] = "missing"
-                manifest.append(record)
+                media_paths = [
+                    item.strip() for item in str(ad.get("media_path") or "").splitlines()
+                    if item.strip()
+                ]
+                for media_path in media_paths:
+                    source = (data_root / media_path).resolve()
+                    if data_root not in source.parents:
+                        raise ValueError(f"Media path escapes dataset directory: {media_path}")
+                    key = (case_id, media_path)
+                    if key in written:
+                        continue
+                    written.add(key)
+                    record = {
+                        "case_id": case_id,
+                        "ad_id": ad.get("ad_id"),
+                        "brand": ad.get("brand"),
+                        "ad_source": ad.get("ad_source"),
+                        "ad_copy": ad.get("ad_copy"),
+                        "cta": ad.get("cta"),
+                        "media_path": media_path,
+                    }
+                    if source.is_file():
+                        archive_name = f"media_audit/{case_id}/{media_path}"
+                        archive.write(source, archive_name)
+                        record["archive_path"] = archive_name
+                        record["status"] = "included"
+                    else:
+                        record["archive_path"] = None
+                        record["status"] = "missing"
+                    manifest.append(record)
         archive.writestr(
             "manifest.json",
             json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",

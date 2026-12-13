@@ -22,23 +22,25 @@ class CreativeMediaAuditTests(unittest.TestCase):
             (data / "media" / "renault").mkdir(parents=True)
             (data / "media" / "ford").mkdir(parents=True)
             (data / "media" / "renault" / "current.jpg").write_bytes(b"renault-image")
+            (data / "media" / "renault" / "detail.jpg").write_bytes(b"detail-image")
             (data / "media" / "ford" / "peer.jpg").write_bytes(b"peer-image")
             bundle = root / "bundle.json"
             bundle.write_text(json.dumps({
                 "cases": [{
                     "request": {"case_id": "case_275"},
                     "evidence": {
-                        "ads": [{"ad_id": "ad_75", "brand": "Renault", "media_path": "media/renault/current.jpg"}],
+                        "ads": [{"ad_id": "ad_75", "brand": "Renault", "media_path": "media/renault/current.jpg\nmedia/renault/detail.jpg"}],
                         "peer_ads": [{"ad_id": "ad_77", "brand": "Ford Pro UK", "media_path": "media/ford/peer.jpg"}],
                     },
                 }],
             }), encoding="utf-8")
             output = root / "creative.zip"
             result = MODULE.build_archive(bundle, data, output)
-            self.assertEqual(result["included_count"], 2)
+            self.assertEqual(result["included_count"], 3)
             with zipfile.ZipFile(output) as archive:
                 manifest = json.loads(archive.read("manifest.json"))
-                self.assertEqual(len(manifest), 2)
+                self.assertEqual(len(manifest), 3)
+                self.assertIn("media_audit/case_275/media/renault/detail.jpg", archive.namelist())
                 self.assertIn("media_audit/case_275/media/ford/peer.jpg", archive.namelist())
 
     def test_rejects_path_traversal(self):

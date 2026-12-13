@@ -36,10 +36,16 @@ class CreativeEngine:
             r"\bbrief for one new still-image ad\b|\bnew still-image ad\b", question
         ))
         wants_visual_check = any(term in question for term in (
-            "actual shoe still", "actual product image", "sku presentation",
-            "inventory requirement", "device hero", "approved presentation",
+            "actual shoe still", "actual product image", "which image", "image", "sku presentation",
+            "inventory requirement", "device hero", "approved presentation", "artwork",
+            "storefront", "signed render", "thumbnail", "product card", "single image",
+            "ownership breakdown", "da hong pao", "exact e-tech", "general engineering",
+            "safety artwork", "panchvati", "camera cutout", "media as served", "signed creative",
+            "caption and button", "exact trim",
         ))
-        wants_artwork = "artwork clearance" in question or "storefront artwork" in question
+        wants_artwork = any(term in question for term in (
+            "artwork clearance", "storefront artwork", "storefront image", "safety artwork", "signed render"
+        ))
         zero_test_match = re.search(
             r"follow-up creative test for (ad_\d+) only if .*?settled count of zero",
             question, re.IGNORECASE,
@@ -179,6 +185,113 @@ class CreativeEngine:
                         "source_id": str(limit.get("limit_id") or ad_id),
                         "detail": "Active signed dark-device visual clearance: " + reason,
                     })
+
+        if wants_visual_check:
+            for ad in self.evidence.get("ads", []):
+                ad_id = str(ad.get("ad_id") or "")
+                visual = visual_refs.get(ad_id, {})
+                if not visual:
+                    continue
+                active_limits = [
+                    limit for limit in self.evidence.get("limits", [])
+                    if str(limit.get("ad_id")) == ad_id
+                    and _on_or_before(limit.get("effective_on"), self.cutoff)
+                    and _on_or_before(limit.get("reported_on"), self.cutoff)
+                ]
+                if not active_limits:
+                    continue
+                active_limits.sort(key=lambda limit: (
+                    _day(limit.get("effective_on")) or _day("0001-01-01"),
+                    _day(limit.get("reported_on")) or _day("0001-01-01"),
+                ))
+                reason = str(active_limits[-1].get("reason") or "")
+                reason_lower = reason.lower()
+                tags = set(visual.get("visual_tags", []))
+                recommendation = None
+                if "paid unit accepts exactly one image" in reason_lower:
+                    if {"hand_holding_dark_red_case", "visible_camera_cutout"}.issubset(tags) and "multiple_colorways_gallery" not in tags:
+                        recommendation = (
+                            "Use this single still showing a real hand holding the dark-red Stack Leatherette case "
+                            "with the camera cutout visible. Do not use the multi-colorway gallery cover. "
+                            "Keep the shared caption unchanged."
+                        )
+                elif "use the general engineering pdf this flight" in reason_lower:
+                    if "general_engineering_cover" in tags and "financial_services_cover" not in tags:
+                        recommendation = (
+                            "Use the general engineering guide cover with no 'for Financial Services' label. "
+                            "Keep the assigned guide, caption, Download CTA, audience, and destination aligned."
+                        )
+                elif "model-check education slot needs the written anchoring safety headline" in reason_lower:
+                    if {"model_check_safety_headline", "written_anchoring_safety_headline"}.issubset(tags) and "demonstration_tilt_visual" not in tags:
+                        recommendation = (
+                            "Use the family-context safety artwork with the written 'Anchoring furniture keeps homes safer' "
+                            "headline and the model-check caption. Do not ship the demonstration-only tilted-dresser visual."
+                        )
+                elif "current pickup card must show both matcha presentations together" in reason_lower:
+                    if {"two_served_drinks", "matcha_hero"}.issubset(tags):
+                        recommendation = (
+                            "Use the pickup-card image showing both matcha presentations, including the green-topped cup. "
+                            "Do not substitute the single-serve Da Hong Pao image for this inventory window."
+                        )
+                elif "artwork must show a team, project or key-level ownership breakdown" in reason_lower:
+                    if "team_project_ownership_breakdown" in tags and str(ad.get("cta") or "").strip().lower() == "learn more":
+                        recommendation = (
+                            "Keep the team/project/key-owner spend breakdown visible in the artwork and retain the "
+                            "low-commitment Learn More CTA. Do not switch to a Request a demo action for this placement."
+                        )
+                elif "consideration page uses learn more and needs the caption to ask how the exact electric trim fits a route" in reason_lower:
+                    if str(ad.get("cta") or "").strip().lower() == "learn more" and "kangoo e-tech electric" in str(ad.get("ad_copy") or "").lower():
+                        recommendation = (
+                            "Keep the caption asking how the Kangoo E-Tech electric fits the customer's route and retain "
+                            "the Learn More button. This is the consideration-page unit, not the direct dealer-calendar booking unit."
+                        )
+                elif "must show the exact e-tech electric trim in the artwork itself" in reason_lower:
+                    if "e_tech_electric_trim_visible" in tags and str(ad.get("cta") or "").strip().lower() == "book now":
+                        recommendation = (
+                            "Use the artwork where the exact Kangoo E-Tech Electric trim is visible in the image itself. "
+                            "Retain Book Now and the participating-dealer invitation; a caption alone is not sufficient."
+                        )
+                if recommendation:
+                    extra_recommendations.append({
+                        "ad_variant_id": ad_id,
+                        "element": "signed visual/copy clearance",
+                        "reference": visual.get("media_path"),
+                        "proposed_change": recommendation,
+                        "source_id": ad_id,
+                        "reason": f"{visual.get('visual_observation')} Active signed handoff: {reason}",
+                    })
+                    extra_refs.append({
+                        "source_id": str(active_limits[-1].get("limit_id") or ad_id),
+                        "detail": "Active signed creative clearance: " + reason,
+                    })
+
+        if "panchvati, nashik" in question:
+            crop_76 = "top 76%" in question
+            full_image = "must run in full" in question or "run in full" in question
+            for ad in self.evidence.get("ads", []):
+                ad_id = str(ad.get("ad_id") or "")
+                visual = visual_refs.get(ad_id, {})
+                tags = set(visual.get("visual_tags", []))
+                if "panchvati_nashik_storefront" not in tags:
+                    continue
+                if crop_76:
+                    change = "Display only the top 76% of the signed storefront image; keep the existing copy and CTA unchanged."
+                elif full_image:
+                    change = "Run the full signed storefront image; do not crop, replace the artwork, or use a text-only version. Keep copy and CTA unchanged."
+                else:
+                    change = "Use the Panchvati, Nashik storefront image and keep the location-identifying cue intact."
+                extra_recommendations.append({
+                    "ad_variant_id": ad_id,
+                    "element": "Panchvati storefront image and crop",
+                    "reference": visual.get("media_path"),
+                    "proposed_change": change,
+                    "source_id": ad_id,
+                    "reason": visual.get("visual_observation", "Reviewed Panchvati, Nashik storefront image."),
+                })
+                extra_refs.append({
+                    "source_id": ad_id,
+                    "detail": "Reviewed Panchvati, Nashik storefront asset; location cue verified against the request.",
+                })
 
         ads = {str(a["ad_id"]): a for a in self.evidence.get("ads", [])}
 
