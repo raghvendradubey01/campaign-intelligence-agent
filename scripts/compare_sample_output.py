@@ -145,7 +145,7 @@ def compare(expected_path: Path, actual_path: Path) -> int:
     exact = not (missing or extra or allocation_mismatches or budget_mismatches)
     print("\nAllocation/budget reference match:", "YES" if exact else "NO")
     print("Metric comparison is diagnostic; review any differences before finalizing.")
-    return 0
+    return 0 if exact else 1
 
 
 def main() -> int:
