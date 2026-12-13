@@ -33,7 +33,7 @@ class CreativeEngine:
             "video", "opening", "opening shot", "segment", "timestamp", "clip", "clips", "shot", "playback"
         ))
         wants_still_brief = bool(re.search(
-            r"\\bbrief for one new still-image ad\\b|\\bnew still-image ad\\b", question
+            r"\bbrief for one new still-image ad\b|\bnew still-image ad\b", question
         ))
         wants_artwork = "artwork clearance" in question or "storefront artwork" in question
         zero_test_match = re.search(
