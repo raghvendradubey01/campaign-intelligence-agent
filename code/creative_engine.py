@@ -171,6 +171,13 @@ class CreativeEngine:
                     "detail": "Latest settled zero-count qualifying-outcome report that satisfies the request's follow-up-test gate.",
                 })
 
+        if not wants_video_idea:
+            return {
+                "recommendations": extra_recommendations,
+                "comparisons": extra_comparisons,
+                "evidence_refs": extra_refs,
+            }
+
         delivery_by_id = {
             str(d["delivery_id"]): d
             for d in self.evidence.get("deliveries", [])
