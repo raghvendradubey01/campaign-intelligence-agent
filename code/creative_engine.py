@@ -41,7 +41,8 @@ class CreativeEngine:
             "storefront", "signed render", "thumbnail", "product card", "single image",
             "ownership breakdown", "da hong pao", "exact e-tech", "general engineering",
             "safety artwork", "panchvati", "camera cutout", "media as served", "signed creative",
-            "caption and button", "exact trim",
+            "caption and button", "exact trim", "actual art", "button", "caption-only",
+            "pickup-time promise", "no attached image", "signed placement note", "placement approval",
         ))
         wants_artwork = any(term in question for term in (
             "artwork clearance", "storefront artwork", "storefront image", "safety artwork", "signed render"
@@ -208,7 +209,32 @@ class CreativeEngine:
                 reason_lower = reason.lower()
                 tags = set(visual.get("visual_tags", []))
                 recommendation = None
-                if "paid unit accepts exactly one image" in reason_lower:
+                if "sponsor has cleared only the financial-services pdf" in reason_lower:
+                    if "financial_services_cover" in tags and "general_engineering_cover" not in tags:
+                        recommendation = (
+                            "Use the financial-services PDF and keep the edition name visible on the delivered cover. "
+                            "Do not substitute the general engineering edition; keep the assigned caption and Download CTA."
+                        )
+                elif "inventory confirmed a caption-only placement" in reason_lower:
+                    if (
+                        not str(ad.get("media_path") or "").strip()
+                        and "pickup time" in str(ad.get("ad_copy") or "").lower()
+                        and str(ad.get("cta") or "").strip().lower() == "install now"
+                    ):
+                        recommendation = (
+                            "Use this copy-only version: keep the pickup-time promise in the caption, retain Install Now, "
+                            "and attach no image or video. For a later wording test, move the already-supported "
+                            "‘Choose a pickup time in the app before you leave’ line to the opening sentence; "
+                            "keep the placement caption-only."
+                        )
+                elif "provider-monitoring follow-up only" in reason_lower or "artwork must explicitly use provider and model as the dimensions" in reason_lower:
+                    if "provider_model_spend_breakdown" in tags and str(ad.get("cta") or "").strip().lower() == "request a demo":
+                        recommendation = (
+                            "Keep provider and model as the explicit dimensions for tracing AI spend in the artwork "
+                            "and retain Request a demo. Do not replace this provider-monitoring follow-up with the "
+                            "team/project ownership-awareness creative."
+                        )
+                elif "paid unit accepts exactly one image" in reason_lower:
                     if {"hand_holding_dark_red_case", "visible_camera_cutout"}.issubset(tags) and "multiple_colorways_gallery" not in tags:
                         recommendation = (
                             "Use this single still showing a real hand holding the dark-red Stack Leatherette case "
@@ -226,6 +252,16 @@ class CreativeEngine:
                         recommendation = (
                             "Use the family-context safety artwork with the written 'Anchoring furniture keeps homes safer' "
                             "headline and the model-check caption. Do not ship the demonstration-only tilted-dresser visual."
+                        )
+                elif "da hong pao with cap only" in reason_lower or "single served cocoa-topped cup" in reason_lower:
+                    if (
+                        {"single_served_cup", "cocoa_topped_cup", "da_hong_pao"}.issubset(tags)
+                        and "two_served_drinks" not in tags
+                        and "matcha_hero" not in tags
+                    ):
+                        recommendation = (
+                            "Use the single cocoa-topped Da Hong Pao with Cap cup; a separate ingredient inset is acceptable. "
+                            "Do not use two served drinks or a matcha hero for this pickup-inventory window."
                         )
                 elif "current pickup card must show both matcha presentations together" in reason_lower:
                     if {"two_served_drinks", "matcha_hero"}.issubset(tags):
