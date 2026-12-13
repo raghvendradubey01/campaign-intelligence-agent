@@ -97,6 +97,46 @@ class DecisionEngine:
             return (value / spend) if value > 0 else None
         return None
 
+    def _placement_cue_recommendations(
+        self, allocations: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        requirement = self.constraints.placement_requirement
+        if not requirement:
+            return []
+        recommendations = []
+        seen: set[str] = set()
+        for allocation in allocations:
+            ad_id = str(allocation.get("ad_variant_id") or "")
+            if not ad_id or ad_id in seen:
+                continue
+            ad = self.constraints.ad_catalog.get(ad_id)
+            if not ad or self.constraints._placement_cue_block(ad_id):
+                continue
+            seen.add(ad_id)
+            visual = self.constraints.visual_references.get(ad_id, {})
+            copy = str(ad.get("ad_copy") or "").strip()
+            cta = str(ad.get("cta") or "").strip()
+            tags = visual.get("visual_tags", [])
+            recommendations.append({
+                "ad_variant_id": ad_id,
+                "element": "placement-required creative cue",
+                "reference": visual.get("media_path") or None,
+                "proposed_change": (
+                    f"Keep the required cue '{requirement}' visible in the shipped creative itself. "
+                    f"Preserve the current CTA '{cta}' and ensure the cue remains legible in the image/video "
+                    "and caption where applicable; do not rely on the landing page alone. "
+                    f"Current ad copy: '{copy}'."
+                ),
+                "source_id": ad_id,
+                "reason": (
+                    f"The request explicitly states that placement approval requires: {requirement}. "
+                    f"The funded ad's copy/CTA and reviewed visual metadata support this cue "
+                    f"(visual tags: {', '.join(tags) if tags else 'no additional visual tags'}). "
+                    "Confirm the final rendered asset before trafficking."
+                ),
+            })
+        return recommendations
+
     def recommend(self) -> dict[str, Any]:
         try:
             budget = float(self.request.get("budget_usd") or 0)
@@ -134,6 +174,8 @@ class DecisionEngine:
                 "allocation_usd": amount,
             })
 
+        placement_recommendations = self._placement_cue_recommendations(allocations)
+        creative_recommendations = list(self.creative_analysis["recommendations"]) + placement_recommendations
         decision_metrics = []
         evidence_refs_by_id: dict[str, str] = {}
         for ref in self.comparison_analysis["evidence_refs"] + self.creative_analysis["evidence_refs"]:
@@ -395,7 +437,7 @@ class DecisionEngine:
             "allocations": allocations,
             "unallocated_budget_usd": unallocated_after_reserve,
             "decision_metrics": decision_metrics,
-            "creative_recommendations": self.creative_analysis["recommendations"],
+            "creative_recommendations": creative_recommendations,
             "comparisons": comparisons,
             "evidence_refs": [
                 {"source_id": source_id, "detail": detail}
