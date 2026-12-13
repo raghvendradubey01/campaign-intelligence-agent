@@ -162,6 +162,8 @@ class DecisionEngineTests(unittest.TestCase):
         }
         plan = DecisionEngine(evidence, request).recommend()
         self.assertEqual(plan["allocations"][0]["ad_variant_id"], "ad_09")
+        metrics = {row["ad_variant_id"]: row["primary"]["value"] for row in plan["decision_metrics"]}
+        self.assertEqual(metrics, {"ad_09": 192.0, "ad_11": 175.0})
         self.assertEqual(DecisionEngine._parse_signed_unit_contributions(request["question"], request["as_of"]), {"ad_09": 22.0, "ad_11": 25.0})
         self.assertEqual(
             DecisionEngine._parse_signed_unit_contributions(request["question"], "2026-12-14"),
