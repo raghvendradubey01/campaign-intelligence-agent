@@ -42,7 +42,7 @@ class CreativeEngine:
             "ownership breakdown", "da hong pao", "exact e-tech", "general engineering",
             "safety artwork", "panchvati", "camera cutout", "media as served", "signed creative",
             "caption and button", "exact trim", "actual art", "button", "caption-only",
-            "pickup-time promise", "no attached image",
+            "pickup-time promise", "no attached image", "signed placement note", "placement approval",
         ))
         wants_artwork = any(term in question for term in (
             "artwork clearance", "storefront artwork", "storefront image", "safety artwork", "signed render"
