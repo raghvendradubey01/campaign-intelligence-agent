@@ -2,9 +2,11 @@
 
 A deterministic, evidence-first campaign budget decision engine for HackerRank Orchestrate December 2026 — **Are the Campaigns Working?**
 
-## Current development status
+## Verified scored build
 
-This repository contains a deterministic evidence engine, constraint-aware allocation baseline, comparison and creative analysis, campaign-specific rule handlers, dataset diagnostics, and an output contract validator. It is still a development build, not a finished submission: the complete 500-request run and every official sample must be revalidated locally before submission.
+The repository has a successful GitHub Actions full-submission build for commit `17c74e4390e8ef04d66b4de7c631e10391e1ff4a` (13 December 2026). That run generated `output.csv` with 500 scored rows and 500 unique case IDs. Its evaluation report records 0 structural issues and 0 mechanical constraint issues across all 500 requests. The representative semantic-audit extract contains 14 selected cases, all 14 found, with no missing case IDs. These are automated/mechanical and representative-audit checks; they do not certify every campaign-specific term, creative claim, A/B interpretation, or global optimality. Review the generated reports and traces before upload.
+
+The workflow artifact contains `output.csv` and `code.zip`. A separate `chat_transcript.zip` is still required and must be created from the actual development log and coding-agent session export; it must not be fabricated.
 
 ## Quick start (Windows)
 
@@ -129,7 +131,7 @@ This creates `chat_transcript.zip` with exactly `log.txt` and `agent-trace.zip` 
 
 The repository includes a manual workflow named **Full submission build**. In GitHub, open **Actions → Full submission build → Run workflow**. It downloads the public starter dataset, runs unit and published-sample checks, generates the 500 scored plans and per-case traces, runs the full evaluator, creates the usage report and representative semantic-audit extract, packages `code.zip`, and uploads the generated files as a workflow artifact. The workflow does not commit generated submission files to Git.
 
-Review the artifact before submission. In particular, inspect the 500-case evaluation report and the representative semantic audit extract; a green workflow only establishes that its automated checks passed. The separate `chat_transcript.zip` still requires the real development log and coding-session export.
+The successful 13 December 2026 run produced the 500-row output and the packaged code archive. The artifact is available from the repository's Actions run `49096733205`. Inspect the 500-case evaluation report and representative semantic audit extract; a green workflow only establishes that its automated checks passed. The separate `chat_transcript.zip` still requires the real development log and coding-session export.
 
 ## Campaign creative clearance
 
