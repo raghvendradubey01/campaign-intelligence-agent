@@ -105,6 +105,7 @@ def _trace_record(request: dict, evidence: dict, plan: dict) -> dict:
         "scopes": "scope_id",
         "deliveries": "delivery_id",
         "ads": "ad_id",
+        "peer_ads": "ad_id",
         "outcomes": "report_id",
         "secondary_reports": "report_id",
         "limits": "limit_id",
