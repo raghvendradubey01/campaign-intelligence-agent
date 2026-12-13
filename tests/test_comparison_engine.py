@@ -271,6 +271,39 @@ class ComparisonEngineTests(unittest.TestCase):
         self.assertIn("dark device model and finish", proposal["held_fixed"])
         self.assertIn("silver-device render", proposal["decision_rule"])
 
+
+    def test_completed_test_names_the_actual_visual_asset_difference(self):
+        request = {
+            "as_of": "2026-09-25",
+            "objective": "cost_per_outcome",
+            "success_event": "retained_eligible_air_monarch_iv_order",
+            "secondary_metric": "eligible_air_monarch_iv_return_rate",
+            "secondary_operator": "<=",
+            "secondary_limit_pct": "10",
+        }
+        generic = "The planned comparison changed the presentation. Use the served ad catalog and export to verify the treatment."
+        evidence = {
+            "deliveries": [
+                {"delivery_id": "d_black", "ad_id": "ad_218", "delivery_date": "2026-07-26", "spend_usd": 518.14},
+                {"delivery_id": "d_white", "ad_id": "ad_219", "delivery_date": "2026-07-26", "spend_usd": 518.14},
+            ],
+            "ab_tests": [
+                {"comparison_id": "nike-image-test", "arm_id": "arm_01", "delivery_id": "d_black",
+                 "changed_element": generic, "held_fixed": "audience, placement, offer", "reported_on": "2026-09-25"},
+                {"comparison_id": "nike-image-test", "arm_id": "arm_02", "delivery_id": "d_white",
+                 "changed_element": generic, "held_fixed": "audience, placement, offer", "reported_on": "2026-09-25"},
+            ],
+            "outcomes": [],
+            "secondary_reports": [],
+        }
+        comparison = ComparisonEngine(evidence, request).analyze()["comparisons"][0]
+        self.assertEqual(
+            comparison["varied"],
+            ["shoe SKU presentation: black Air Monarch IV versus white Air Monarch IV"],
+        )
+        self.assertIn("ad_218: Black Nike Air Monarch IV", comparison["finding"])
+        self.assertIn("ad_219: White Nike Air Monarch IV", comparison["finding"])
+
     def test_pending_second_variant_gets_design_only_proposal_without_invented_feasibility(self):
         request = {
             "as_of": "2026-10-01",
