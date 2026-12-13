@@ -69,6 +69,7 @@ def select_cases(requests: list[dict[str, Any]], per_rule: int = 2) -> list[dict
 def main() -> int:
     with CampaignData() as store:
         requests = store.requests()
+        ads_catalog = store.rows("ads", "ads")
         selected = select_cases(requests)
         cases = []
         for request in selected:
@@ -84,6 +85,18 @@ def main() -> int:
         "selected_case_count": len(cases),
         "selection_policy": "Up to two scored requests per special-rule category; duplicate cases are included once.",
         "cases": cases,
+        "ads_catalog_brands": sorted({str(ad.get("brand")) for ad in ads_catalog if ad.get("brand")}),
+        "ads_catalog_count": len(ads_catalog),
+        "ford_reference_ads": _json_safe([
+            ad for ad in ads_catalog
+            if "ford" in str(ad.get("brand") or "").lower()
+            or "ford" in str(ad.get("media_path") or "").lower()
+        ]),
+        "ford_media_files": sorted(
+            str(path.relative_to(store.data_dir))
+            for path in (store.data_dir / "media").rglob("*")
+            if path.is_file() and "ford" in path.as_posix().lower()
+        ) if (store.data_dir / "media").exists() else [],
     }
     OUTPUT.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {OUTPUT}")
