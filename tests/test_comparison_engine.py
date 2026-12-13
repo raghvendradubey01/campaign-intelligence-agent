@@ -304,6 +304,51 @@ class ComparisonEngineTests(unittest.TestCase):
         self.assertIn("ad_218: Black Nike Air Monarch IV", comparison["finding"])
         self.assertIn("ad_219: White Nike Air Monarch IV", comparison["finding"])
 
+
+    def test_postman_followup_test_keeps_general_guide_cover(self):
+        request = {
+            "as_of": "2026-02-20",
+            "question": "Propose one follow-up A/B test on the rollout-ready creative and a clean audience-message test.",
+            "success_event": "first_successful_delivery_of_exact_general_engineering_guide",
+            "objective": "cost_per_outcome",
+        }
+        evidence = {
+            "deliveries": [], "outcomes": [], "secondary_reports": [], "ab_tests": [],
+            "limits": [{
+                "limit_id": "postman",
+                "effective_on": "2026-02-19",
+                "reported_on": "2026-02-19",
+                "reason": "Signed handoff. Use the general engineering PDF this flight. The visible cover must be the general edition, with no Financial Services label.",
+            }],
+        }
+        result = ComparisonEngine(evidence, request).analyze()
+        proposal = next(item for item in result["comparisons"] if item["status"] == "proposed")
+        self.assertEqual(proposal["varied"], ["headline/message framing"])
+        self.assertIn("general engineering cover with no Financial Services label", proposal["held_fixed"][0])
+        self.assertIn("exact general engineering guide", proposal["decision_rule"])
+
+    def test_ikea_followup_test_keeps_model_check_safety_artwork(self):
+        request = {
+            "as_of": "2026-01-29",
+            "question": "Propose one follow-up A/B test on the rollout-ready creative.",
+            "success_event": "fulfilled_eligible_wall_anchoring_kit_request",
+            "objective": "cost_per_outcome",
+        }
+        evidence = {
+            "deliveries": [], "outcomes": [], "secondary_reports": [], "ab_tests": [],
+            "limits": [{
+                "limit_id": "ikea",
+                "effective_on": "2026-01-28",
+                "reported_on": "2026-01-28",
+                "reason": "Signed handoff. The model-check education slot needs the written anchoring safety headline and model-check caption. Do not ship the demonstration-only tilt visual in this slot.",
+            }],
+        }
+        result = ComparisonEngine(evidence, request).analyze()
+        proposal = next(item for item in result["comparisons"] if item["status"] == "proposed")
+        self.assertEqual(proposal["varied"], ["headline wording"])
+        self.assertIn("approved family-context safety artwork", proposal["held_fixed"])
+        self.assertIn("demonstration-only tilted-dresser visual", proposal["decision_rule"])
+
     def test_pending_second_variant_gets_design_only_proposal_without_invented_feasibility(self):
         request = {
             "as_of": "2026-10-01",
