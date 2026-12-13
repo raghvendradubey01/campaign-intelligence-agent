@@ -109,9 +109,11 @@ class ConstraintEngine:
         for limit in self.evidence.get("limits", []):
             if str(limit.get("scope_id")) != str(scope_id):
                 continue
-            if not _on_or_before(limit.get("effective_on"), self.as_of):
+            effective = _date(limit.get("effective_on"))
+            reported = _date(limit.get("reported_on"))
+            if effective is None or reported is None:
                 continue
-            if not _on_or_before(limit.get("reported_on"), self.as_of):
+            if effective > self.cutoff or reported > self.cutoff:
                 continue
             reason = str(limit.get("reason") or "").lower()
             if not any(term in reason for term in creative_terms):
@@ -120,8 +122,8 @@ class ConstraintEngine:
         if not candidates:
             return None
         candidates.sort(key=lambda item: (
-            _day(item.get("effective_on")) or _day("0001-01-01"),
-            _day(item.get("reported_on")) or _day("0001-01-01"),
+            _date(item.get("effective_on")) or date.min,
+            _date(item.get("reported_on")) or date.min,
         ))
         return candidates[-1]
 
