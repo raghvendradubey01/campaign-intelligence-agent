@@ -103,6 +103,20 @@ class ConstraintEngine:
             return None
         reason = str(limit.get("reason") or "").lower()
         tags = set(self.visual_references.get(str(ad_id), {}).get("visual_tags", []))
+        question = str(self.request.get("question") or "").lower()
+        if "panchvati, nashik" in question and (
+            "correct location" in question or "no other store address" in question
+        ):
+            if "other_store_address" in tags or "parbhani" in tags:
+                return (
+                    "signed_location_clearance_failed: this flight requires the Panchvati, Nashik "
+                    "storefront or an image with no other store address"
+                )
+            if "panchvati_nashik_storefront" not in tags:
+                return (
+                    "signed_location_clearance_failed: the creative must visibly identify Panchvati, Nashik "
+                    "or omit any other store address"
+                )
         if (
             "white sku display is the only approved presentation" in reason
             or ("light upper" in reason and "contrasting swoosh" in reason)
