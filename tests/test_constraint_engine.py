@@ -180,6 +180,47 @@ class ConstraintEngineTests(unittest.TestCase):
         self.assertFalse(engine.candidate_limit("ad_101", self.scope)["eligible"])
         self.assertTrue(engine.candidate_limit("ad_102", self.scope)["eligible"])
 
+
+    def test_signed_ramp_artwork_and_cta_require_ownership_breakdown_learn_more(self):
+        evidence = {
+            "ads": [
+                {"ad_id": "ad_54", "cta": "Learn More"},
+                {"ad_id": "ad_55", "cta": "Request a demo"},
+            ],
+            "limits": [
+                {"limit_id": "ramp", "scope_id": "scope_1", "ad_id": "ad_54",
+                 "max_spend_usd": 100, "effective_on": "2026-01-14", "reported_on": "2026-01-14",
+                 "reason": "Signed placement approval: Artwork must show a team, project or key-level ownership breakdown. Keep the low-commitment Learn More action."},
+                {"limit_id": "ramp2", "scope_id": "scope_1", "ad_id": "ad_55",
+                 "max_spend_usd": 100, "effective_on": "2026-01-14", "reported_on": "2026-01-14",
+                 "reason": "Signed placement approval: Artwork must show a team, project or key-level ownership breakdown. Keep the low-commitment Learn More action."},
+            ],
+        }
+        engine = ConstraintEngine(evidence, "2026-01-15")
+        self.assertTrue(engine.candidate_limit("ad_54", self.scope)["eligible"])
+        blocked = engine.candidate_limit("ad_55", self.scope)
+        self.assertFalse(blocked["eligible"])
+        self.assertIn("signed_visual_clearance_failed", blocked["blocked_reason"])
+
+    def test_signed_renault_trim_clearance_blocks_generic_kangoo_artwork(self):
+        evidence = {
+            "ads": [
+                {"ad_id": "ad_75", "cta": "Learn More"},
+                {"ad_id": "ad_76", "cta": "Book Now"},
+            ],
+            "limits": [
+                {"limit_id": "renault", "scope_id": "scope_1", "ad_id": "ad_75",
+                 "max_spend_usd": 100, "effective_on": "2026-04-23", "reported_on": "2026-04-23",
+                 "reason": "Signed dealer handoff: artwork must show the exact E-Tech Electric trim in the artwork itself. A caption alone does not establish trim. Keep the participating-dealer invitation."},
+                {"limit_id": "renault2", "scope_id": "scope_1", "ad_id": "ad_76",
+                 "max_spend_usd": 100, "effective_on": "2026-04-23", "reported_on": "2026-04-23",
+                 "reason": "Signed dealer handoff: artwork must show the exact E-Tech Electric trim in the artwork itself. A caption alone does not establish trim. Keep the participating-dealer invitation."},
+            ],
+        }
+        engine = ConstraintEngine(evidence, "2026-04-24")
+        self.assertFalse(engine.candidate_limit("ad_75", self.scope)["eligible"])
+        self.assertTrue(engine.candidate_limit("ad_76", self.scope)["eligible"])
+
     def test_ledger_enforces_shared_scope_and_pair_caps(self):
         engine = ConstraintEngine(self.evidence, "2026-12-10")
         limits_a = engine.candidate_limit("ad_1", self.scope)
