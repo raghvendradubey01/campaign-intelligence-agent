@@ -161,16 +161,33 @@ class DecisionEngine:
                 "the effective terms were applied by ad variant."
             )
         for item in candidates:
+            primary_value = item["primary"]["value"]
+            primary_status = item["primary"]["status"]
+            signed_unit_value = item.get("signed_unit_contribution_usd")
+            confirmed_outcomes = item["primary"].get("confirmed_outcomes")
+            if (
+                self.request.get("objective") == "net_value"
+                and signed_unit_value is not None
+                and confirmed_outcomes is not None
+                and primary_status in ("confirmed", "partial_window")
+            ):
+                # Report the same signed contribution basis used for ranking.
+                # EvidenceEngine cannot infer request-specific signed terms.
+                primary_value = round(
+                    float(confirmed_outcomes) * float(signed_unit_value)
+                    - float(item.get("spend_for_primary_usd") or 0),
+                    4,
+                )
             decision_metrics.append({
                 "ad_variant_id": item["ad_variant_id"],
                 "scope": {"scope_id": item["scope_id"]},
                 "spend_usd": item["spend_observed_usd"],
-                "qualifying_outcomes": item["primary"].get("confirmed_outcomes"),
+                "qualifying_outcomes": confirmed_outcomes,
                 "primary": {
                     "name": item["primary"]["name"],
-                    "value": item["primary"]["value"],
+                    "value": primary_value,
                     "unit": item["primary"]["unit"],
-                    "status": item["primary"]["status"],
+                    "status": primary_status,
                 },
                 "secondary": {
                     "name": item["secondary"]["name"],
