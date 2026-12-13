@@ -240,7 +240,7 @@ class CreativeEngineTests(unittest.TestCase):
         rec = next(item for item in result["recommendations"] if item["ad_variant_id"] == "ad_34")
         self.assertIn("real hand holding the dark-red", rec["proposed_change"])
         self.assertIn("camera cutout", rec["proposed_change"])
-        self.assertIn("ad_33", {item["source_id"] for item in result["evidence_refs"]} | {"ad_33"})
+        self.assertNotIn("ad_33", {item["ad_variant_id"] for item in result["recommendations"]})
 
     def test_postman_and_ikea_signed_handoffs_recommend_exact_assets(self):
         cases = [
