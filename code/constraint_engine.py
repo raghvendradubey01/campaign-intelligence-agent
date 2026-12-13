@@ -44,6 +44,12 @@ class ConstraintEngine:
         self.shared_caps = self._parse_shared_caps(self.request.get("question", ""))
         references_path = Path(__file__).with_name("creative_references.json")
         self.visual_references = json.loads(references_path.read_text(encoding="utf-8")) if references_path.exists() else {}
+        self.ad_catalog = {str(ad.get("ad_id")): ad for ad in self.evidence.get("ads", [])}
+        cue_match = re.search(
+            r"placement approval requires the shipped creative to use (.+?)(?:\\.|$)",
+            str(self.request.get("question") or ""), re.IGNORECASE,
+        )
+        self.placement_requirement = cue_match.group(1).strip() if cue_match else None
 
     def _parse_shared_caps(self, question: str) -> list[dict[str, Any]]:
         """Read explicitly stated, dated cross-ad caps from the client request."""
@@ -118,6 +124,47 @@ class ConstraintEngine:
                 )
         return None
 
+    @staticmethod
+    def _creative_tokens(value: str) -> set[str]:
+        tokens = set(re.findall(r"[a-z0-9]+", re.sub(r"[-_/]+", " ", str(value).lower())))
+        stop = {
+            "the", "and", "or", "for", "with", "a", "an", "to", "of", "use", "must",
+            "creative", "copy", "visual", "message", "wording", "still", "video", "image",
+            "artwork", "placement", "requires", "shipped", "approval", "approved",
+        }
+        return tokens - stop
+
+    def _placement_cue_block(self, ad_id: str) -> str | None:
+        requirement = self.placement_requirement
+        if not requirement:
+            return None
+        ad = self.ad_catalog.get(str(ad_id), {})
+        visual = self.visual_references.get(str(ad_id), {})
+        ad_copy = str(ad.get("ad_copy") or "")
+        tags = set(visual.get("visual_tags", []))
+        if re.search(r"\\bno\\s+checklist\\b", requirement, re.IGNORECASE):
+            if "checklist" in ad_copy.lower() or "checklist" in tags:
+                return "placement_creative_requirement_not_met: the approved cue requires a calendar-first text proof with no checklist"
+        required = self._creative_tokens(requirement)
+        content = " ".join([
+            ad_copy,
+            str(ad.get("cta") or ""),
+            str(ad.get("media_path") or ""),
+            " ".join(tags),
+            str(visual.get("visual_observation") or ""),
+        ])
+        available = self._creative_tokens(content)
+        if required:
+            matched = required & available
+            score = len(matched) / len(required)
+            if score < 0.5:
+                return (
+                    "placement_creative_requirement_not_met: required cue "
+                    f"'{requirement}' has insufficient support in this ad's copy/visual metadata "
+                    f"({len(matched)}/{len(required)} cue terms matched)"
+                )
+        return None
+
     def candidate_limit(self, ad_id: str, scope: dict[str, Any]) -> dict[str, Any]:
         scope_id = str(scope.get("scope_id"))
         if not bool(scope.get("eligible")):
@@ -130,6 +177,8 @@ class ConstraintEngine:
         scope_cap = _number(scope.get("max_spend_usd"))
         limit = self._active_limit(ad_id, scope_id)
         visual_block = self._visual_clearance_block(ad_id, limit)
+        cue_block = self._placement_cue_block(ad_id)
+        visual_block = visual_block or cue_block
         ad_cap = _number(limit.get("max_spend_usd")) if limit else None
         remaining_capacity = _number(limit.get("remaining_capacity")) if limit else None
         limit_id = limit.get("limit_id") if limit else None
