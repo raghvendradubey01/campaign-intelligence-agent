@@ -20,3 +20,5 @@ rule_audit_bundle.json
 /code/agent_traces/
 
 /submission-stage/
+
+semantic_audit_extract.json
