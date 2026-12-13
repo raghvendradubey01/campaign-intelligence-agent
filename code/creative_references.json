@@ -79,5 +79,325 @@
     "visual_tags": [
       "silver_device"
     ]
+  },
+  "ad_64": {
+    "brand": "DraftKings",
+    "media_path": "media/draftkings/football-season-app-1321092556798997.jpg",
+    "visual_observation": "Football-season fantasy app explainer creative focused on the first app session.",
+    "visual_tags": [
+      "football_season",
+      "first_app_session_explainer"
+    ]
+  },
+  "ad_132": {
+    "brand": "LinkedIn",
+    "media_path": "media/linkedin/views-without-conversions-1132163459198338.jpg",
+    "visual_observation": "Person relaxing on a sofa with the bold 'Cut the bullspend' headline.",
+    "visual_tags": [
+      "views_without_conversions",
+      "cut_the_bullspend"
+    ]
+  },
+  "ad_134": {
+    "brand": "LinkedIn",
+    "media_path": "media/linkedin/views-without-conversions-1132163459198338.jpg",
+    "visual_observation": "Same 'Cut the bullspend' creative with the views-without-conversions message.",
+    "visual_tags": [
+      "views_without_conversions",
+      "cut_the_bullspend"
+    ]
+  },
+  "ad_131": {
+    "brand": "LinkedIn",
+    "media_path": "media/linkedin/designed-to-work-1117316390974202.jpg",
+    "visual_observation": "LinkedIn Campaign Manager draft-to-publish walkthrough creative.",
+    "visual_tags": [
+      "first_sandbox_publish_walkthrough",
+      "draft_to_publish"
+    ]
+  },
+  "ad_09": {
+    "brand": "Target",
+    "media_path": "media/target/apple-watch-series-12-1413050974101019.jpg",
+    "visual_observation": "Close product view of an Apple Watch Series 12.",
+    "visual_tags": [
+      "apple_watch",
+      "close_up",
+      "apple_watch_close_up"
+    ]
+  },
+  "ad_11": {
+    "brand": "Target",
+    "media_path": "media/target/airpods-max-sound-waves-3648227128660176.jpg",
+    "visual_observation": "AirPods Max product image; not an Apple Watch close-up.",
+    "visual_tags": [
+      "airpods_max"
+    ]
+  },
+  "ad_97": {
+    "brand": "PUMA",
+    "media_path": "media/puma/app-early-access-18293359394289583.jpg",
+    "visual_observation": "PUMA early-access drop creative with a person wearing PUMA apparel.",
+    "visual_tags": [
+      "early_access_drop",
+      "puma_app"
+    ]
+  },
+  "ad_98": {
+    "brand": "PUMA",
+    "media_path": "media/puma/app-exclusive-drops-1080446293931056.jpg",
+    "visual_observation": "Phone-in-hand PUMA app browsing creative.",
+    "visual_tags": [
+      "in_app_browsing",
+      "app_exclusive_drops"
+    ]
+  },
+  "ad_216": {
+    "brand": "Flipkart",
+    "media_path": "media/flipkart/apparel-first-order-2747340085716616.jpg",
+    "visual_observation": "Apparel product creative for a first order in the app.",
+    "visual_tags": [
+      "first_app_order",
+      "app_browsing"
+    ]
+  },
+  "ad_46": {
+    "brand": "NVIDIA",
+    "media_path": "media/nvidia/ai-factory-build-1713723466935127.jpg",
+    "visual_observation": "Person working at an AI factory/server infrastructure installation.",
+    "visual_tags": [
+      "ai_factory",
+      "build",
+      "infrastructure",
+      "ai_factory_build_infrastructure_guide"
+    ]
+  },
+  "ad_47": {
+    "brand": "NVIDIA",
+    "media_path": "media/nvidia/ai-factory-roi-1124811817134233.jpg",
+    "visual_observation": "Data-center/server rack image used for AI deployment sizing and capacity.",
+    "visual_tags": [
+      "ai_factory",
+      "cost",
+      "capacity",
+      "sizing",
+      "ai_factory_cost_capacity_sizing_guide"
+    ]
+  },
+  "ad_123": {
+    "brand": "Bose",
+    "media_path": "media/bose/coastal-sport-open-earbuds-2400310990780695.jpg",
+    "visual_observation": "Bose Sport Open Earbuds shown worn by people with the Coastal Collection treatment.",
+    "visual_tags": [
+      "coastal_collection",
+      "open_ear",
+      "earbuds",
+      "coastal_collection_open_ear_earbuds"
+    ]
+  },
+  "ad_124": {
+    "brand": "Bose",
+    "media_path": "media/bose/coastal-quietcomfort-headphones-4530401040552792.mp4",
+    "visual_observation": "Bose QuietComfort Headphones in the Coastal Collection video creative.",
+    "visual_tags": [
+      "coastal_collection",
+      "quietcomfort",
+      "headphones"
+    ]
+  },
+  "ad_126": {
+    "brand": "Bose",
+    "media_path": "media/bose/coastal-quietcomfort-headphones-4530401040552792.mp4",
+    "visual_observation": "Bose QuietComfort Headphones in the Coastal Collection video creative.",
+    "visual_tags": [
+      "coastal_collection",
+      "quietcomfort",
+      "headphones"
+    ]
+  },
+  "ad_71": {
+    "brand": "Amul",
+    "media_path": "media/amul/nashik-scooping-parlour-1931441694681199.jpg",
+    "visual_observation": "Amul Panchvati, Nashik parlour storefront image.",
+    "visual_tags": [
+      "panchvati",
+      "nashik",
+      "parlour",
+      "storefront",
+      "panchvati_nashik_storefront"
+    ]
+  },
+  "ad_188": {
+    "brand": "Amul",
+    "media_path": "media/amul/nashik-scooping-parlour-1931441694681199.jpg",
+    "visual_observation": "Amul Panchvati, Nashik parlour storefront image with Marathi copy.",
+    "visual_tags": [
+      "panchvati",
+      "nashik",
+      "parlour",
+      "storefront",
+      "panchvati_nashik_storefront"
+    ]
+  },
+  "ad_72": {
+    "brand": "Amul",
+    "media_path": "media/amul/parbhani-parlour-1705825387657865.jpg",
+    "visual_observation": "Amul Parbhani parlour storefront; not the Panchvati, Nashik location.",
+    "visual_tags": [
+      "parbhani",
+      "parlour",
+      "storefront",
+      "other_store_address"
+    ]
+  },
+  "ad_73": {
+    "brand": "Amul",
+    "media_path": "media/amul/parbhani-parlour-1705825387657865.jpg",
+    "visual_observation": "Amul Parbhani parlour storefront; not the Panchvati, Nashik location.",
+    "visual_tags": [
+      "parbhani",
+      "parlour",
+      "storefront",
+      "other_store_address"
+    ]
+  },
+  "ad_58": {
+    "brand": "Fanout",
+    "media_path": "",
+    "visual_observation": "Calendar-first scheduled-post proof without a checklist.",
+    "visual_tags": [
+      "calendar",
+      "first",
+      "text",
+      "proof",
+      "calendar_first_text_proof"
+    ]
+  },
+  "ad_59": {
+    "brand": "Fanout",
+    "media_path": "",
+    "visual_observation": "Scheduling checklist creative.",
+    "visual_tags": [
+      "scheduling_checklist",
+      "checklist"
+    ]
+  },
+  "ad_61": {
+    "brand": "Fanout",
+    "media_path": "",
+    "visual_observation": "Scheduled-post preview plus checklist creative.",
+    "visual_tags": [
+      "scheduled_post_preview",
+      "checklist"
+    ]
+  },
+  "ad_101": {
+    "brand": "CHAGEE",
+    "media_path": "media/chagee/tiramisu-teas-1-1714832280077078-02.jpg",
+    "visual_observation": "Two served tiramisu drinks shown together, including a matcha hero.",
+    "visual_tags": [
+      "two_served_drinks",
+      "matcha_hero",
+      "da_hong_pao"
+    ]
+  },
+  "ad_102": {
+    "brand": "CHAGEE",
+    "media_path": "media/chagee/tiramisu-teas-1-1714832280077078-01.jpg",
+    "visual_observation": "One cocoa-topped Da Hong Pao cup with a separate ingredient inset.",
+    "visual_tags": [
+      "single_served_cup",
+      "cocoa_topped_cup",
+      "da_hong_pao",
+      "ingredient_inset"
+    ]
+  },
+  "ad_106": {
+    "brand": "CHAGEE",
+    "media_path": "media/chagee/tiramisu-teas-2-1891550318706123-01.jpg",
+    "visual_observation": "Multi-image tiramisu creative featuring both drink styles.",
+    "visual_tags": [
+      "two_drinks",
+      "matcha_hero"
+    ]
+  },
+  "ad_54": {
+    "brand": "Ramp",
+    "media_path": "media/ramp/ai-cost-ownership-2699190287187759.jpg",
+    "visual_observation": "AI spend ownership dashboard with breakdown by team, project, and key owner.",
+    "visual_tags": [
+      "team_project_ownership_breakdown",
+      "cost_ownership"
+    ]
+  },
+  "ad_55": {
+    "brand": "Ramp",
+    "media_path": "media/ramp/ai-spend-visibility-29895819873336825.jpg",
+    "visual_observation": "AI spend by provider and model; not the team/project/key-owner ownership breakdown.",
+    "visual_tags": [
+      "provider_model_spend_breakdown"
+    ]
+  },
+  "ad_161": {
+    "brand": "Ramp",
+    "media_path": "media/ramp/ai-cost-ownership-2699190287187759.jpg",
+    "visual_observation": "AI spend ownership dashboard with breakdown by team, project, and key owner.",
+    "visual_tags": [
+      "team_project_ownership_breakdown",
+      "cost_ownership"
+    ]
+  },
+  "ad_169": {
+    "brand": "Renault",
+    "media_path": "media/renault/discover-kangoo-28046608111677272.jpg",
+    "visual_observation": "Generic Renault Kangoo Van studio image; exact E-Tech Electric trim is not shown.",
+    "visual_tags": [
+      "generic_kangoo_van"
+    ]
+  },
+  "ad_34": {
+    "brand": "DailyObjects",
+    "media_path": "media/dailyobjects/stack-leatherette-fit-and-finish-116430...jpg",
+    "visual_observation": "Person holding a red phone with a dark case; case finish and fit are visible.",
+    "visual_tags": [
+      "stack_leatherette_case",
+      "phone_case_fit_finish"
+    ]
+  },
+  "ad_210": {
+    "brand": "Postman",
+    "media_path": "media/postman/api-platform-finserv-guide-412684644429244.jpg",
+    "visual_observation": "Postman API platform guide thumbnail with a prominent API-sprawl headline and guide cover.",
+    "visual_tags": [
+      "api_platform_guide",
+      "api_sprawl_thumbnail"
+    ]
+  },
+  "ad_211": {
+    "brand": "Postman",
+    "media_path": "media/postman/api-platform-guide-908447204974668.jpg",
+    "visual_observation": "Postman API platform guide thumbnail with a slightly different cover/guide treatment.",
+    "visual_tags": [
+      "api_platform_guide",
+      "api_sprawl_thumbnail"
+    ]
+  },
+  "ad_02": {
+    "brand": "IKEA",
+    "media_path": "media/ikea/free-kit-family-context-1336231831609815.jpg",
+    "visual_observation": "IKEA wall-anchoring safety creative showing a family context and an anchoring message.",
+    "visual_tags": [
+      "wall_anchor_safety",
+      "family_safety_context"
+    ]
+  },
+  "ad_212": {
+    "brand": "IKEA",
+    "media_path": "media/ikea/wall-anchoring-general-959169843241535-preview-1.jpg",
+    "visual_observation": "IKEA wall-anchoring installation/preview creative showing a dresser and a person.",
+    "visual_tags": [
+      "wall_anchor_installation",
+      "dresser_anchor"
+    ]
   }
 }
