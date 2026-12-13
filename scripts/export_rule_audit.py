@@ -49,7 +49,7 @@ def select_cases(requests: list[dict[str, Any]], per_rule: int = 2) -> list[dict
     counts = {key: 0 for key in RULE_PATTERNS}
     # Prioritize requests matching the most specific rule categories first.
     ordered_rules = ["shared_cap", "block_booking", "test_pricing", "zero_or_pending",
-                     "deadline", "benchmark", "signed"]
+                     "new_creative_brief", "visual_asset_review", "deadline", "benchmark", "signed"]
     for rule in ordered_rules:
         pattern = RULE_PATTERNS[rule]
         for request in requests:
