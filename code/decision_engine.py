@@ -126,6 +126,11 @@ class DecisionEngine:
                     f"Preserve the current CTA '{cta}' and ensure the cue remains legible in the image/video "
                     "and caption where applicable; do not rely on the landing page alone. "
                     f"Current ad copy: '{copy}'."
+                    + (
+                        " A delivery-promise callout may help late gift shoppers, but include only a retailer-confirmed delivery date/window; do not invent an arrival guarantee."
+                        if "delivery promise callout" in str(self.request.get("question") or "").lower()
+                        else ""
+                    )
                 ),
                 "source_id": ad_id,
                 "reason": (
@@ -176,6 +181,12 @@ class DecisionEngine:
 
         placement_recommendations = self._placement_cue_recommendations(allocations)
         creative_recommendations = list(self.creative_analysis["recommendations"]) + placement_recommendations
+        funded_ad_ids = {str(item.get("ad_variant_id")) for item in allocations}
+        creative_recommendations = [
+            item for item in creative_recommendations
+            if item.get("element") != "Panchvati storefront image and crop"
+            or str(item.get("ad_variant_id")) in funded_ad_ids
+        ]
         placement_recommendations = self._placement_cue_recommendations(allocations)
         creative_recommendations = list(self.creative_analysis["recommendations"]) + placement_recommendations
         decision_metrics = []
