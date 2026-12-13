@@ -7,10 +7,13 @@ import json
 import re
 from pathlib import Path
 from typing import Any
-
-from data_store import CampaignData
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+CODE_DIR = ROOT / "code"
+sys.path.insert(0, str(CODE_DIR))
+
+from data_store import CampaignData
 CREATIVE_REQUEST = re.compile(
     r"\b(image|visual|artwork|render|thumbnail|asset|headline|caption|copy|video|clip|"
     r"still-image|shoe|device|photo|product card|keep visible|visual cue)\b",
