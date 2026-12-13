@@ -176,6 +176,12 @@ class DecisionEngine:
 
         placement_recommendations = self._placement_cue_recommendations(allocations)
         creative_recommendations = list(self.creative_analysis["recommendations"]) + placement_recommendations
+        funded_ad_ids = {str(item.get("ad_variant_id")) for item in allocations}
+        creative_recommendations = [
+            item for item in creative_recommendations
+            if item.get("element") != "Panchvati storefront image and crop"
+            or str(item.get("ad_variant_id")) in funded_ad_ids
+        ]
         placement_recommendations = self._placement_cue_recommendations(allocations)
         creative_recommendations = list(self.creative_analysis["recommendations"]) + placement_recommendations
         decision_metrics = []
