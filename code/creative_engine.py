@@ -253,6 +253,16 @@ class CreativeEngine:
                             "Use the family-context safety artwork with the written 'Anchoring furniture keeps homes safer' "
                             "headline and the model-check caption. Do not ship the demonstration-only tilted-dresser visual."
                         )
+                elif "da hong pao with cap only" in reason_lower or "single served cocoa-topped cup" in reason_lower:
+                    if (
+                        {"single_served_cup", "cocoa_topped_cup", "da_hong_pao"}.issubset(tags)
+                        and "two_served_drinks" not in tags
+                        and "matcha_hero" not in tags
+                    ):
+                        recommendation = (
+                            "Use the single cocoa-topped Da Hong Pao with Cap cup; a separate ingredient inset is acceptable. "
+                            "Do not use two served drinks or a matcha hero for this pickup-inventory window."
+                        )
                 elif "current pickup card must show both matcha presentations together" in reason_lower:
                     if {"two_served_drinks", "matcha_hero"}.issubset(tags):
                         recommendation = (
