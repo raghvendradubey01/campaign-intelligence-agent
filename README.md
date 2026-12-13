@@ -75,3 +75,16 @@ py scripts/export_rule_audit.py
 ```
 
 This creates `rule_audit_bundle.json` locally (ignored/generated diagnostic data; do not commit it). Upload that file in the project chat so the rule handlers can be designed against the actual campaign briefs and source records rather than guessed from question wording.
+
+
+## Full-run usage accounting
+
+After the final full-dataset run has generated the root `output.csv`, run:
+
+```powershell
+py scripts/write_usage_report.py
+```
+
+The script first verifies that the CSV contains exactly one row for every one of the 500 scored requests, then writes `code/evaluation/usage_report.md`. The current submitted runtime is deterministic Python/SQLite and makes no generative-model API calls, so the report records zero model calls, tokens, and model cost. Development-chat tokens are not runtime inference usage. If model calls are added later, measured provider telemetry must replace the zero-usage accounting; do not estimate token counts.
+
+The official submission also requires `evaluation/evaluation.md`, `evaluation/usage_report.md`, scored agent traces in `code.zip`, and a separate `chat_transcript.zip` containing `log.txt` and `agent-trace.zip`. The latter two files must be exported from the actual coding-tool sessions and reviewed for secrets; they cannot be fabricated by the packaging scripts. Keep all generated submission archives and logs out of Git.
