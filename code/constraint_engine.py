@@ -99,9 +99,6 @@ class ConstraintEngine:
         return active[-1]
 
     def _visual_clearance_block(self, ad_id: str, limit: dict[str, Any] | None) -> str | None:
-        if limit is None:
-            return None
-        reason = str(limit.get("reason") or "").lower()
         tags = set(self.visual_references.get(str(ad_id), {}).get("visual_tags", []))
         question = str(self.request.get("question") or "").lower()
         if "panchvati, nashik" in question and (
@@ -117,6 +114,9 @@ class ConstraintEngine:
                     "signed_location_clearance_failed: the creative must visibly identify Panchvati, Nashik "
                     "or omit any other store address"
                 )
+        if limit is None:
+            return None
+        reason = str(limit.get("reason") or "").lower()
         if (
             "white sku display is the only approved presentation" in reason
             or ("light upper" in reason and "contrasting swoosh" in reason)
