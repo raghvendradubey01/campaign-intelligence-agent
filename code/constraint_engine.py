@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from datetime import date
+import json
+from pathlib import Path
 import re
 from typing import Any
 
@@ -40,6 +42,8 @@ class ConstraintEngine:
         if self.cutoff is None:
             raise ValueError("A valid ISO as_of date is required")
         self.shared_caps = self._parse_shared_caps(self.request.get("question", ""))
+        references_path = Path(__file__).with_name("creative_references.json")
+        self.visual_references = json.loads(references_path.read_text(encoding="utf-8")) if references_path.exists() else {}
 
     def _parse_shared_caps(self, question: str) -> list[dict[str, Any]]:
         """Read explicitly stated, dated cross-ad caps from the client request."""
@@ -88,6 +92,32 @@ class ConstraintEngine:
         ))
         return active[-1]
 
+    def _visual_clearance_block(self, ad_id: str, limit: dict[str, Any] | None) -> str | None:
+        if limit is None:
+            return None
+        reason = str(limit.get("reason") or "").lower()
+        tags = set(self.visual_references.get(str(ad_id), {}).get("visual_tags", []))
+        if (
+            "white sku display is the only approved presentation" in reason
+            or ("light upper" in reason and "contrasting swoosh" in reason)
+        ):
+            required = {"light_upper", "contrasting_swoosh"}
+            if not required.issubset(tags):
+                return (
+                    "signed_visual_clearance_failed: signed handoff requires the white Air Monarch IV "
+                    "presentation with a light upper and contrasting Swoosh"
+                )
+        if (
+            "dark device hero is the version cleared" in reason
+            or "silver-device front-and-back render is not approved" in reason
+        ):
+            if "dark_device" not in tags:
+                return (
+                    "signed_visual_clearance_failed: signed handoff requires the dark device hero; "
+                    "the silver-device render is not approved"
+                )
+        return None
+
     def candidate_limit(self, ad_id: str, scope: dict[str, Any]) -> dict[str, Any]:
         scope_id = str(scope.get("scope_id"))
         if not bool(scope.get("eligible")):
@@ -99,9 +129,22 @@ class ConstraintEngine:
 
         scope_cap = _number(scope.get("max_spend_usd"))
         limit = self._active_limit(ad_id, scope_id)
+        visual_block = self._visual_clearance_block(ad_id, limit)
         ad_cap = _number(limit.get("max_spend_usd")) if limit else None
         remaining_capacity = _number(limit.get("remaining_capacity")) if limit else None
         limit_id = limit.get("limit_id") if limit else None
+
+        if visual_block:
+            return {
+                "eligible": False,
+                "max_allocation_usd": 0.0,
+                "blocked_reason": visual_block,
+                "scope_cap_usd": scope_cap,
+                "ad_cap_usd": ad_cap,
+                "ad_limit_id": limit_id,
+                "remaining_capacity": remaining_capacity,
+                "shared_caps": [cap for cap in self.shared_caps if str(ad_id) in cap["ad_ids"]],
+            }
 
         if limit is not None and remaining_capacity is not None and remaining_capacity <= 0:
             return {
