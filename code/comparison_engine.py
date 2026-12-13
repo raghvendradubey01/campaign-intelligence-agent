@@ -225,6 +225,7 @@ class ComparisonEngine:
                     evidence_refs[did] = f"Delivery assigned to {comparison_id}/{arm_id}."
 
             method_text = ", ".join(sorted(assignment_methods)) or "assignment method not reported"
+            method_text = method_text.rstrip(". ")
             finding = f"Assignment: {method_text}. " + " ".join(arm_findings)
             if assignment_warnings:
                 finding += " " + " ".join(sorted(assignment_warnings))
