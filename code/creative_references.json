@@ -364,28 +364,32 @@
   },
   "ad_34": {
     "brand": "DailyObjects",
-    "media_path": "media/dailyobjects/stack-leatherette-fit-and-finish-116430...jpg",
-    "visual_observation": "Person holding a red phone with a dark case; case finish and fit are visible.",
+    "media_path": "media/dailyobjects/stack-leatherette-fit-and-finish-2566306807184176-03.jpg",
+    "visual_observation": "A real hand holding the dark-red Stack Leatherette case with the phone camera cutout visible.",
     "visual_tags": [
-      "stack_leatherette_case",
-      "phone_case_fit_finish"
+      "single_image",
+      "hand_holding_dark_red_case",
+      "visible_camera_cutout",
+      "single_handheld_dark_red_case"
     ]
   },
   "ad_210": {
     "brand": "Postman",
-    "media_path": "media/postman/api-platform-finserv-guide-412684644429244.jpg",
-    "visual_observation": "Postman API platform guide thumbnail with a prominent API-sprawl headline and guide cover.",
+    "media_path": "media/postman/api-platform-finserv-guide-4126846444292440.jpg",
+    "visual_observation": "Postman API-sprawl thumbnail whose guide cover explicitly says 'Platform Engineering for Financial Services'.",
     "visual_tags": [
       "api_platform_guide",
+      "financial_services_cover",
       "api_sprawl_thumbnail"
     ]
   },
   "ad_211": {
     "brand": "Postman",
     "media_path": "media/postman/api-platform-guide-908447204974668.jpg",
-    "visual_observation": "Postman API platform guide thumbnail with a slightly different cover/guide treatment.",
+    "visual_observation": "Postman API-sprawl thumbnail whose guide cover says 'API Platform Engineering' with no Financial Services label; general engineering edition.",
     "visual_tags": [
       "api_platform_guide",
+      "general_engineering_cover",
       "api_sprawl_thumbnail"
     ]
   },
@@ -400,11 +404,71 @@
   },
   "ad_212": {
     "brand": "IKEA",
-    "media_path": "media/ikea/wall-anchoring-general-959169843241535-preview-1.jpg",
-    "visual_observation": "IKEA wall-anchoring installation/preview creative showing a dresser and a person.",
+    "media_path": "media/ikea/wall-anchoring-general-959169843241535-preview-1881889356124209.jpg",
+    "visual_observation": "Demonstration-only tilted dresser with open drawers and a person pointing to it.",
     "visual_tags": [
-      "wall_anchor_installation",
-      "dresser_anchor"
+      "demonstration_tilt_visual",
+      "tilted_dresser",
+      "open_drawers"
+    ]
+  },
+  "ad_33": {
+    "brand": "DailyObjects",
+    "media_path": "media/dailyobjects/stack-leatherette-fit-and-finish-2566306807184176-01.jpg",
+    "visual_observation": "Multi-image cover/gallery showing several Stack Leatherette colorways; not the accepted single-image paid-unit render.",
+    "visual_tags": [
+      "multiple_colorways_gallery",
+      "multi_image_gallery"
+    ]
+  },
+  "ad_153": {
+    "brand": "DailyObjects",
+    "media_path": "media/dailyobjects/stack-leatherette-fit-and-finish-2566306807184176-01.jpg",
+    "visual_observation": "Multi-image Stack Leatherette gallery with multiple colorways.",
+    "visual_tags": [
+      "multiple_colorways_gallery",
+      "multi_image_gallery"
+    ]
+  },
+  "ad_213": {
+    "brand": "IKEA",
+    "media_path": "media/ikea/free-kit-family-context-1336231831609815.jpg",
+    "visual_observation": "Family-context safety artwork with the headline 'Anchoring furniture keeps homes safer'; the caption asks users to check their dresser model before requesting the kit.",
+    "visual_tags": [
+      "model_check_safety_headline",
+      "family_safety_context",
+      "written_anchoring_safety_headline"
+    ]
+  },
+  "ad_67": {
+    "brand": "Red Bull",
+    "media_path": "media/red-bull/festive-plans-1-1141689365129194.mp4",
+    "visual_observation": "Festive get-together multipack video with participating-retailer availability in the copy.",
+    "visual_tags": [
+      "festive_get_together",
+      "multipack",
+      "retailer",
+      "festive_get_together_multipack_video"
+    ]
+  },
+  "ad_68": {
+    "brand": "Red Bull",
+    "media_path": "media/red-bull/festive-plans-2-4732549503647523.mp4",
+    "visual_observation": "Weekend retailer-availability multipack video; copy asks shoppers to check whether the featured multipack is available from their retailer.",
+    "visual_tags": [
+      "weekend",
+      "retailer_availability",
+      "multipack",
+      "weekend_retailer_availability_multipack_video"
+    ]
+  },
+  "ad_70": {
+    "brand": "Red Bull",
+    "media_path": "media/red-bull/festive-plans-2-4732549503647523.mp4",
+    "visual_observation": "Generic festive-moment copy without the weekend retailer-availability cue.",
+    "visual_tags": [
+      "festive_moment",
+      "generic_brand_message"
     ]
   }
 }
