@@ -1,0 +1,26 @@
+{
+  "ad_75": {
+    "brand": "Renault",
+    "media_path": "media/renault/discover-kangoo-28046608111677272.jpg",
+    "reviewed_on": "2026-12-13",
+    "visual_observation": "White Renault Kangoo van in an isolated studio-style product shot against a plain light grey background; no person or active workday context."
+  },
+  "ad_76": {
+    "brand": "Renault",
+    "media_path": "media/renault/kangoo-electric-test-drive-958576530566999.jpg",
+    "reviewed_on": "2026-12-13",
+    "visual_observation": "White Renault Kangoo E-Tech electric shown from the front/side outside a modern building; exterior-focused with no visible loading or operator activity."
+  },
+  "ad_77": {
+    "brand": "Ford Pro UK",
+    "media_path": "media/ford-pro-uk/ranger-72-hour-test-drive-1346224535237521.jpg",
+    "reviewed_on": "2026-12-13",
+    "visual_observation": "Orange Ford Ranger Plug-In Hybrid on a rugged scenic road with mountains; bold 72-hour test-drive headline. Less directly relevant to an electric small-fleet van."
+  },
+  "ad_78": {
+    "brand": "Ford Pro UK",
+    "media_path": "media/ford-pro-uk/e-transit-custom-grant-1446723580690528.jpg",
+    "reviewed_on": "2026-12-13",
+    "visual_observation": "All-electric Ford E-Transit Custom at an open rear cargo area with two people handling a parcel/box; large high-contrast workday headline. Useful as a workday-in-action framing reference only."
+  }
+}
