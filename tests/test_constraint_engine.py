@@ -385,6 +385,32 @@ class ConstraintEngineTests(unittest.TestCase):
         self.assertTrue(engine.candidate_limit("ad_50", self.scope)["eligible"])
         self.assertFalse(engine.candidate_limit("ad_51", self.scope)["eligible"])
 
+
+    def test_latest_postman_financial_services_handoff_blocks_general_cover(self):
+        evidence = {
+            "ads": [{"ad_id": "ad_210"}, {"ad_id": "ad_211"}],
+            "limits": [
+                {"limit_id": "old-general-210", "scope_id": "scope_1", "ad_id": "ad_210",
+                 "max_spend_usd": 140, "effective_on": "2026-02-17", "reported_on": "2026-02-17",
+                 "reason": "Preliminary slot spec. Use the general engineering PDF this flight."},
+                {"limit_id": "signed-finserv-210", "scope_id": "scope_1", "ad_id": "ad_210",
+                 "max_spend_usd": 140, "effective_on": "2026-02-19", "reported_on": "2026-02-19",
+                 "reason": "Signed trafficking handoff. The sponsor has cleared only the financial-services PDF and its matching cover."},
+                {"limit_id": "old-general-211", "scope_id": "scope_1", "ad_id": "ad_211",
+                 "max_spend_usd": 140, "effective_on": "2026-02-17", "reported_on": "2026-02-17",
+                 "reason": "Preliminary slot spec. Use the general engineering PDF this flight."},
+                {"limit_id": "signed-finserv-211", "scope_id": "scope_1", "ad_id": "ad_211",
+                 "max_spend_usd": 140, "effective_on": "2026-02-19", "reported_on": "2026-02-19",
+                 "reason": "Signed trafficking handoff. The sponsor has cleared only the financial-services PDF and its matching cover."},
+                {"limit_id": "future-general", "scope_id": "scope_1", "ad_id": "ad_210",
+                 "max_spend_usd": 140, "effective_on": "2026-02-21", "reported_on": "2026-02-21",
+                 "reason": "Next booking proposal. Use the general engineering PDF this flight."},
+            ],
+        }
+        engine = ConstraintEngine(evidence, "2026-02-20")
+        self.assertTrue(engine.candidate_limit("ad_210", self.scope)["eligible"])
+        self.assertFalse(engine.candidate_limit("ad_211", self.scope)["eligible"])
+
     def test_ledger_enforces_shared_scope_and_pair_caps(self):
         engine = ConstraintEngine(self.evidence, "2026-12-10")
         limits_a = engine.candidate_limit("ad_1", self.scope)
