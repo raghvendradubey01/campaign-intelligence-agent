@@ -301,6 +301,43 @@ class DecisionEngine:
             elif comparison.get("status") == "analyzed":
                 detail = str(comparison.get("finding") or "").strip()
                 rationale += " Historical comparison: " + detail
+
+        # Explain the actual objective ranking, rather than only naming the funded rows.
+        ranked_for_explanation = sorted(
+            (item for item in candidates if item["eligible"]),
+            key=lambda item: (-float(item["rank_score"]), item["ad_variant_id"], item["scope_id"]),
+        )
+        if len(ranked_for_explanation) > 1:
+            objective = self.request.get("objective")
+            if objective == "cost_per_outcome":
+                direction = "lower cost per outcome is better"
+            elif objective == "net_value":
+                direction = "higher net value is better"
+            else:
+                direction = "more confirmed outcomes per dollar is better"
+            summaries = []
+            for item in ranked_for_explanation:
+                primary_value = item["primary"].get("value")
+                unit = item["primary"].get("unit") or ""
+                if primary_value is None and objective == "net_value" and item.get("signed_unit_contribution_usd") is not None:
+                    primary_value = (
+                        float(item["primary"].get("confirmed_outcomes") or 0)
+                        * float(item["signed_unit_contribution_usd"])
+                        - float(item.get("spend_for_primary_usd") or 0)
+                    )
+                    unit = "USD"
+                value_text = f"{float(primary_value):.2f} {unit}".strip() if primary_value is not None else "unavailable"
+                summaries.append(f'{item["ad_variant_id"]}/{item["scope_id"]}: {value_text}')
+            rationale += (
+                f" Objective ranking ({direction}; confirmed primary and secondary-pass candidates): "
+                + "; ".join(summaries) + "."
+            )
+
+        for comparison in comparisons:
+            if comparison.get("status") == "not_comparable":
+                detail = str(comparison.get("finding") or "").strip().rstrip(". ")
+                if detail:
+                    rationale += " Benchmark limitation: " + detail + "."
         return {
             "allocations": allocations,
             "unallocated_budget_usd": unallocated_after_reserve,
