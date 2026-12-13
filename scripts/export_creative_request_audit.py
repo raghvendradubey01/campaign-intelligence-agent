@@ -12,8 +12,8 @@ from data_store import CampaignData
 
 ROOT = Path(__file__).resolve().parents[1]
 CREATIVE_REQUEST = re.compile(
-    r"\\b(image|visual|artwork|render|thumbnail|asset|headline|caption|copy|video|clip|"
-    r"still-image|shoe|device|photo|product card|keep visible|visual cue)\\b",
+    r"\b(image|visual|artwork|render|thumbnail|asset|headline|caption|copy|video|clip|"
+    r"still-image|shoe|device|photo|product card|keep visible|visual cue)\b",
     re.I,
 )
 
