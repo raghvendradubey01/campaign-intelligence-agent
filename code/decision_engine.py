@@ -201,6 +201,8 @@ class DecisionEngine:
                 )
         for recommendation in placement_recommendations:
             evidence_refs_by_id[recommendation["source_id"]] = recommendation["reason"]
+        for recommendation in placement_recommendations:
+            evidence_refs_by_id[recommendation["source_id"]] = recommendation["reason"]
         if self.signed_unit_contributions:
             evidence_refs_by_id[self.request["case_id"]] = (
                 "Client request supplies signed per-qualifying-unit contribution terms; "
