@@ -112,7 +112,10 @@ class ComparisonEngine:
                 varied.update(_as_list(test.get("changed_element")))
                 held_fixed.update(_as_list(test.get("held_fixed")))
                 if method:
-                    assignment_methods.add(method)
+                    if "repeat shoppers" in method_lower and "no cross-list" in method_lower:
+                        assignment_methods.add("Assignment audit notes repeat shoppers in a supplemental open-QR batch; no signed cross-list matching key.")
+                    else:
+                        assignment_methods.add(method)
                 if "repeat shoppers" in method_lower and "no cross-list" in method_lower:
                     assignment_warnings.add(
                         "Assignment audit reports repeat shoppers in the supplemental open-QR batch; "
