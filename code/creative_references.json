@@ -22,5 +22,62 @@
     "media_path": "media/ford-pro-uk/e-transit-custom-grant-1446723580690528.jpg",
     "reviewed_on": "2026-12-13",
     "visual_observation": "All-electric Ford E-Transit Custom at an open rear cargo area with two people handling a parcel/box; large high-contrast workday headline. Useful as a workday-in-action framing reference only."
+  },
+  "ad_173": {
+    "brand": "Nike",
+    "media_path": "media/nike/air-monarch-on-and-off-field-1362780035846833.jpg",
+    "reviewed_on": "2026-12-13",
+    "visual_observation": "White Nike Air Monarch IV shoe with a light upper and contrasting dark Swoosh.",
+    "visual_tags": [
+      "light_upper",
+      "contrasting_swoosh"
+    ]
+  },
+  "ad_218": {
+    "brand": "Nike",
+    "media_path": "media/nike/air-monarch-work-3422506447952881.jpg",
+    "reviewed_on": "2026-12-13",
+    "visual_observation": "Black Nike Air Monarch IV shoe with a dark upper and dark Swoosh.",
+    "visual_tags": [
+      "dark_upper",
+      "dark_swoosh"
+    ]
+  },
+  "ad_219": {
+    "brand": "Nike",
+    "media_path": "media/nike/air-monarch-on-and-off-field-1362780035846833.jpg",
+    "reviewed_on": "2026-12-13",
+    "visual_observation": "White Nike Air Monarch IV shoe with a light upper and contrasting dark Swoosh.",
+    "visual_tags": [
+      "light_upper",
+      "contrasting_swoosh"
+    ]
+  },
+  "ad_214": {
+    "brand": "Apple",
+    "media_path": "media/apple/android-trade-in-1059952120380116.jpg",
+    "reviewed_on": "2026-12-13",
+    "visual_observation": "Dark/black iPhone hero shown front and back.",
+    "visual_tags": [
+      "dark_device"
+    ]
+  },
+  "ad_215": {
+    "brand": "Apple",
+    "media_path": "media/apple/iphone-trade-in-1446205074020714.jpg",
+    "reviewed_on": "2026-12-13",
+    "visual_observation": "Silver/light iPhone hero shown front and back.",
+    "visual_tags": [
+      "silver_device"
+    ]
+  },
+  "ad_40": {
+    "brand": "Apple",
+    "media_path": "media/apple/iphone-trade-in-1446205074020714.jpg",
+    "reviewed_on": "2026-12-13",
+    "visual_observation": "Silver/light iPhone hero shown front and back.",
+    "visual_tags": [
+      "silver_device"
+    ]
   }
 }
