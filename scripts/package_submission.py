@@ -38,7 +38,7 @@ def verify_artifacts(output: Path, traces: Path, evaluation: Path, usage: Path) 
         raise ValueError("Trace file must contain exactly one matching record for every output case")
 
     report = evaluation.read_text(encoding="utf-8")
-    verdicts = re.findall(r"(?m)^- \\*\\*[^\\r\\n]+ — (?:MECHANICAL_PASS|FAIL):", report)
+    verdicts = re.findall(r"(?m)^- \*\*[^\r\n]+ — (?:MECHANICAL_PASS|FAIL):", report)
     if len(verdicts) != 500:
         raise ValueError(f"evaluation.md must contain 500 per-case verdicts; found {len(verdicts)}")
     usage_text = usage.read_text(encoding="utf-8")
