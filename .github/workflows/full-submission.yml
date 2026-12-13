@@ -47,7 +47,7 @@ jobs:
       - name: Generate token and cost report
         run: python scripts/write_usage_report.py
 
-      - name: Export representative semantic audit inputs, including creative briefs and named peer ads
+      - name: Export representative semantic audit inputs and creative media inventory
         run: |
           python scripts/export_rule_audit.py
           python scripts/export_semantic_audit.py --bundle rule_audit_bundle.json --output output.csv --out semantic_audit_extract.json
