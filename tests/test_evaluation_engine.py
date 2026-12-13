@@ -9,7 +9,7 @@ from pathlib import Path
 CODE_DIR = Path(__file__).resolve().parents[1] / "code"
 sys.path.insert(0, str(CODE_DIR))
 
-from evaluation.main import _audit_case
+from evaluation.main import _audit_case, _evidence_summary, _output_count
 
 
 class FakeStore:
@@ -53,6 +53,23 @@ class EvaluationEngineTests(unittest.TestCase):
             "decision_metrics_json": json.dumps(metrics),
         }
         return _audit_case(request, row, FakeStore(evidence))
+
+
+    def test_per_case_audit_summarizes_retrieved_evidence(self):
+        summary = _evidence_summary({
+            "scopes": [1, 2], "deliveries": [1, 2, 3], "ads": [1],
+            "outcomes": [1, 2], "secondary_reports": [], "limits": [1],
+            "ab_tests": [1], "video_segments": [1, 2],
+        })
+        self.assertIn("2 scopes", summary)
+        self.assertIn("3 deliveries", summary)
+        self.assertIn("0 secondary reports", summary)
+
+    def test_per_case_audit_counts_output_objects(self):
+        row = {"allocations_json": '[{"ad_variant_id":"ad_1"}]', "comparisons_json": "[]"}
+        self.assertEqual(_output_count(row, "allocations_json"), 1)
+        self.assertEqual(_output_count(row, "comparisons_json"), 0)
+        self.assertEqual(_output_count(row, "missing_column"), 0)
 
     def test_cross_ad_shared_cap_is_checked_across_allocations(self):
         errors = self._case(60, 60, 0)
