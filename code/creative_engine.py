@@ -46,7 +46,7 @@ class CreativeEngine:
         if wants_artwork:
             for limit in self.evidence.get("limits", []):
                 reason = str(limit.get("reason") or "")
-                crop_match = re.search(r"\\btop\\s+(\\d+(?:\\.\\d+)?)%", reason, re.IGNORECASE)
+                crop_match = re.search(r"\btop\s+(\d+(?:\.\d+)?)%", reason, re.IGNORECASE)
                 if crop_match is None:
                     continue
                 if not _on_or_before(limit.get("effective_on"), self.cutoff) or not _on_or_before(limit.get("reported_on"), self.cutoff):
