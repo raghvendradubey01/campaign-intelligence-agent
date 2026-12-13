@@ -88,3 +88,18 @@ py scripts/write_usage_report.py
 The script first verifies that the CSV contains exactly one row for every one of the 500 scored requests, then writes `code/evaluation/usage_report.md`. The current submitted runtime is deterministic Python/SQLite and makes no generative-model API calls, so the report records zero model calls, tokens, and model cost. Development-chat tokens are not runtime inference usage. If model calls are added later, measured provider telemetry must replace the zero-usage accounting; do not estimate token counts.
 
 The official submission also requires `evaluation/evaluation.md`, `evaluation/usage_report.md`, scored agent traces in `code.zip`, and a separate `chat_transcript.zip` containing `log.txt` and `agent-trace.zip`. The latter two files must be exported from the actual coding-tool sessions and reviewed for secrets; they cannot be fabricated by the packaging scripts. Keep all generated submission archives and logs out of Git.
+
+
+## Scored run and decision traces
+
+After the published sample checks and campaign-specific review are complete, generate the scored output and its matching trace file in one deterministic run:
+
+```powershell
+py code/main.py --run
+py code/evaluation/main.py output.csv
+py scripts/write_usage_report.py
+```
+
+The run writes exactly 500 scored rows to the repository-root `output.csv` and one JSONL decision trace per case to `code/agent_traces/scored_run.jsonl`. Each trace records the request cutoff, retrieved source IDs and record counts, reconstructed candidate metrics, comparisons, creative recommendations, allocations, evidence references, and rationale. The trace file is generated locally and ignored by Git; include it in the final `code.zip` after inspecting it. The evaluator writes `code/evaluation/evaluation.md` with one verdict and an evidence/decision audit summary per scored case.
+
+The run command validates the CSV header, JSON arrays, and exact scored case-ID coverage, and checks that there are 500 trace records. Then inspect the evaluation report and perform the representative semantic review; a mechanical pass alone is not a semantic correctness certificate. Do not submit until the 500-case run and reports have been reviewed.
