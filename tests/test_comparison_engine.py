@@ -144,6 +144,8 @@ class ComparisonEngineTests(unittest.TestCase):
         self.assertIn("receipt counts reconcile within each delivery only", finding)
         self.assertIn("do not claim unique cross-list purchasers", finding)
         self.assertIn("attribute the aggregate difference causally", finding)
+        self.assertNotIn("key..", finding)
+        self.assertIn("no signed cross-list matching key.", finding)
         self.assertIn("refill", finding)
         self.assertTrue(any(ref["source_id"] == "refill" for ref in result["evidence_refs"]))
 

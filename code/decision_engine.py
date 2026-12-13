@@ -317,6 +317,31 @@ class DecisionEngine:
         if cap_summaries:
             rationale += "".join(cap_summaries.values())
 
+        # Explain unspent budget when dated scope caps have been fully used.
+        if unallocated_after_reserve > 0:
+            allocated_by_scope: dict[str, float] = {}
+            scope_caps: dict[str, float] = {}
+            for allocation in allocations:
+                scope_id = str(allocation["scope"]["scope_id"])
+                allocated_by_scope[scope_id] = allocated_by_scope.get(scope_id, 0.0) + float(allocation["allocation_usd"])
+            for item in candidates:
+                scope_id = str(item["scope_id"])
+                scope_cap = item["limits"].get("scope_cap_usd")
+                if scope_cap is not None:
+                    scope_caps[scope_id] = float(scope_cap)
+            exhausted_scopes = [
+                f"{scope_id}: USD {allocated_by_scope.get(scope_id, 0.0):.2f} of USD {cap:.2f}"
+                for scope_id, cap in sorted(scope_caps.items())
+                if allocated_by_scope.get(scope_id, 0.0) >= cap - 0.01
+            ]
+            if exhausted_scopes:
+                rationale += (
+                    f" Unallocated budget: USD {unallocated_after_reserve:.2f} remains because "
+                    "the currently funded approved scopes have reached their published scope caps "
+                    "(" + "; ".join(exhausted_scopes) + "). No additional spend is assigned beyond "
+                    "those caps."
+                )
+
         for comparison in comparisons:
             if comparison.get("status") == "proposed":
                 detail = str(comparison.get("decision_rule") or "design only").rstrip(". ")
