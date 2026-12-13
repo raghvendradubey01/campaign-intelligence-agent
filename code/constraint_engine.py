@@ -136,6 +136,48 @@ class ConstraintEngine:
                     "signed_visual_clearance_failed: signed handoff requires the dark device hero; "
                     "the silver-device render is not approved"
                 )
+        if "paid unit accepts exactly one image" in reason:
+            if (
+                "hand_holding_dark_red_case" not in tags
+                or "visible_camera_cutout" not in tags
+                or "multiple_colorways_gallery" in tags
+            ):
+                return (
+                    "signed_visual_clearance_failed: paid unit accepts one image showing a real hand "
+                    "holding the dark-red case with the camera cutout visible"
+                )
+        if "use the general engineering pdf this flight" in reason:
+            if "general_engineering_cover" not in tags or "financial_services_cover" in tags:
+                return (
+                    "signed_visual_clearance_failed: this placement requires the general engineering "
+                    "guide cover with no Financial Services label"
+                )
+        if "model-check education slot needs the written anchoring safety headline" in reason:
+            if (
+                "model_check_safety_headline" not in tags
+                or "written_anchoring_safety_headline" not in tags
+                or "demonstration_tilt_visual" in tags
+            ):
+                return (
+                    "signed_visual_clearance_failed: use the model-check safety artwork and caption; "
+                    "the demonstration-only tilted-dresser visual is not approved"
+                )
+        if "current pickup card must show both matcha presentations together" in reason:
+            if "two_served_drinks" not in tags or "matcha_hero" not in tags:
+                return (
+                    "signed_visual_clearance_failed: current pickup card requires both matcha presentations "
+                    "including the green-topped cup; single-serve oolong artwork is excluded"
+                )
+        if "consideration page uses learn more and needs the caption to ask how the exact electric trim fits a route" in reason:
+            ad = self.ad_catalog.get(str(ad_id), {})
+            if (
+                str(ad.get("cta") or "").strip().lower() != "learn more"
+                or "kangoo e-tech electric" not in str(ad.get("ad_copy") or "").lower()
+            ):
+                return (
+                    "signed_creative_clearance_failed: consideration placement requires the E-Tech Electric "
+                    "route-fit caption and Learn More CTA"
+                )
         if "artwork must show a team, project or key-level ownership breakdown" in reason:
             if "team_project_ownership_breakdown" not in tags:
                 return (
@@ -188,6 +230,17 @@ class ConstraintEngine:
         if re.search(r"\bno\s+checklist\b", requirement, re.IGNORECASE):
             if "checklist" in ad_copy.lower() or "checklist" in tags:
                 return "placement_creative_requirement_not_met: the approved cue requires a calendar-first text proof with no checklist"
+        requirement_lower = requirement.lower()
+        if (
+            "weekend retailer availability multipack video" in requirement_lower
+            and "weekend_retailer_availability_multipack_video" not in tags
+        ):
+            return "placement_creative_requirement_not_met: this flight requires the weekend retailer-availability multipack video"
+        if (
+            "festive get-together multipack video" in requirement_lower
+            and "festive_get_together_multipack_video" not in tags
+        ):
+            return "placement_creative_requirement_not_met: this flight requires the festive get-together multipack video"
         required = self._creative_tokens(requirement)
         content = " ".join([
             ad_copy,
