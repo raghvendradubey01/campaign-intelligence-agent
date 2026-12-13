@@ -27,6 +27,7 @@ class CampaignData:
     def __init__(self, data_dir: Path = DATA_DIR):
         self.data_dir = Path(data_dir)
         self._connections: dict[str, sqlite3.Connection] = {}
+        self._ads_cache: list[dict[str, Any]] | None = None
 
     def close(self) -> None:
         for connection in self._connections.values():
@@ -78,6 +79,29 @@ class CampaignData:
                 return content
         return ""
 
+    def _peer_ads_for_question(
+        self, question: str, own_ads: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        """Return only competitor-brand ads explicitly named in the request."""
+        if self._ads_cache is None:
+            self._ads_cache = self.rows("ads", "ads")
+        question_lower = str(question or "").lower()
+        own_brands = {
+            str(ad.get("brand") or "").strip().lower()
+            for ad in own_ads if str(ad.get("brand") or "").strip()
+        }
+        mentioned = {
+            str(ad.get("brand") or "").strip().lower()
+            for ad in self._ads_cache
+            if str(ad.get("brand") or "").strip()
+            and str(ad.get("brand") or "").strip().lower() in question_lower
+        }
+        peer_brands = mentioned - own_brands
+        return [
+            ad for ad in self._ads_cache
+            if str(ad.get("brand") or "").strip().lower() in peer_brands
+        ]
+
     def case_evidence(self, request: dict[str, str]) -> dict[str, Any]:
         """Return raw case-scoped evidence without silently resolving metric semantics."""
         case_id = request["case_id"]
@@ -109,11 +133,13 @@ class CampaignData:
         if delivery_ids:
             placeholders = ",".join("?" for _ in delivery_ids)
             tests = self.rows("ab_tests", "ab_tests", f"delivery_id IN ({placeholders})", tuple(delivery_ids))
+        peer_ads = self._peer_ads_for_question(request.get("question", ""), ads)
         return {
             "brief": self.brief(request["campaign_id"]),
             "scopes": scopes,
             "deliveries": deliveries,
             "ads": ads,
+            "peer_ads": peer_ads,
             "outcomes": outcomes,
             "secondary_reports": secondary,
             "limits": limits,
