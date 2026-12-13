@@ -115,9 +115,11 @@ class ComparisonEngine:
                     assignment_methods.add(method)
                 if "repeat shoppers" in method_lower and "no cross-list" in method_lower:
                     assignment_warnings.add(
-                        "Assignment audit reports repeat shoppers in the supplemental open-QR batch "
-                        "and no signed cross-list receipt/shopper key; do not claim cross-list deduplication "
-                        "or a clean causal lift from combined arm totals."
+                        "Assignment audit reports repeat shoppers in the supplemental open-QR batch; "
+                        "receipt counts reconcile within each delivery only, and no signed cross-list "
+                        "receipt/shopper key exists. Report per-delivery aggregates as observed, but do "
+                        "not claim unique cross-list purchasers, deduplicate across arms, or attribute "
+                        "the aggregate difference causally to the changed creative."
                     )
 
             if len(arms) < 2:
