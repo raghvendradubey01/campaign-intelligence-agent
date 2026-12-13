@@ -79,9 +79,9 @@ class ScoredRunTraceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "output.csv"
             trace = Path(tmp) / "traces" / "scored_run.jsonl"
-            with patch.object(agent_main, "CampaignData", FakeStore), \\
-                 patch.object(agent_main, "DecisionEngine", FakeDecision):
-                result = agent_main.run_scored(output, trace)
+            with patch.object(agent_main, "CampaignData", FakeStore):
+                with patch.object(agent_main, "DecisionEngine", FakeDecision):
+                    result = agent_main.run_scored(output, trace)
             self.assertEqual(result, 0)
             self.assertEqual(sum(1 for _ in trace.open(encoding="utf-8")), 500)
             with output.open(encoding="utf-8", newline="") as handle:
