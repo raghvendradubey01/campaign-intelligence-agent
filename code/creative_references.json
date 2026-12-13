@@ -9,7 +9,11 @@
     "brand": "Renault",
     "media_path": "media/renault/kangoo-electric-test-drive-958576530566999.jpg",
     "reviewed_on": "2026-12-13",
-    "visual_observation": "White Renault Kangoo E-Tech electric shown from the front/side outside a modern building; exterior-focused with no visible loading or operator activity."
+    "visual_observation": "White Renault Kangoo E-Tech electric shown from the front/side outside a modern building; exterior-focused with no visible loading or operator activity.",
+    "visual_tags": [
+      "e_tech_electric_trim_visible",
+      "renault_kangoo_e_tech_electric"
+    ]
   },
   "ad_77": {
     "brand": "Ford Pro UK",
