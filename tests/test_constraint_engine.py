@@ -116,6 +116,70 @@ class ConstraintEngineTests(unittest.TestCase):
         engine = ConstraintEngine(evidence, "2026-11-04")
         self.assertTrue(engine.candidate_limit("ad_215", self.scope)["eligible"])
 
+
+    def test_explicit_placement_cue_allows_matching_ad_and_blocks_other(self):
+        evidence = {
+            "ads": [
+                {"ad_id": "ad_64", "ad_copy": "New to the DraftKings fantasy app? See what the first session looks like.", "cta": "Learn More", "media_path": "media/draftkings/football-season-app.jpg"},
+                {"ad_id": "ad_63", "ad_copy": "Battle Royale is back. Pick your players.", "cta": "Play Now", "media_path": "media/draftkings/battle-royale.jpg"},
+            ],
+        }
+        request = {
+            "question": "Placement approval requires the shipped creative to use football-season first-app-session explainer.",
+        }
+        engine = ConstraintEngine(evidence, "2026-03-14", request)
+        self.assertTrue(engine.candidate_limit("ad_64", self.scope)["eligible"])
+        blocked = engine.candidate_limit("ad_63", self.scope)
+        self.assertFalse(blocked["eligible"])
+        self.assertIn("placement_creative_requirement_not_met", blocked["blocked_reason"])
+
+    def test_explicit_no_checklist_cue_blocks_checklist_asset(self):
+        evidence = {
+            "ads": [
+                {"ad_id": "ad_58", "ad_copy": "Schedule a test post. Open on the calendar.", "cta": "Open Calendar"},
+                {"ad_id": "ad_59", "ad_copy": "Schedule a test post. Open on scheduled post preview. Scheduling checklist.", "cta": "Open Preview"},
+            ],
+        }
+        request = {
+            "question": "Placement approval requires the shipped creative to use calendar-first text proof with no checklist.",
+        }
+        engine = ConstraintEngine(evidence, "2026-05-12", request)
+        self.assertTrue(engine.candidate_limit("ad_58", self.scope)["eligible"])
+        blocked = engine.candidate_limit("ad_59", self.scope)
+        self.assertFalse(blocked["eligible"])
+        self.assertIn("no checklist", blocked["blocked_reason"])
+
+    def test_panchvati_request_blocks_other_store_address_without_limit_row(self):
+        evidence = {"ads": [
+            {"ad_id": "ad_71", "ad_copy": "Panchvati, Nashik parlour", "cta": "Visit"},
+            {"ad_id": "ad_72", "ad_copy": "Parbhani parlour", "cta": "Visit"},
+        ]}
+        request = {"question": "Use the Panchvati, Nashik storefront image or an image that displays no other store address."}
+        engine = ConstraintEngine(evidence, "2026-05-22", request)
+        self.assertTrue(engine.candidate_limit("ad_71", self.scope)["eligible"])
+        blocked = engine.candidate_limit("ad_72", self.scope)
+        self.assertFalse(blocked["eligible"])
+        self.assertIn("signed_location_clearance_failed", blocked["blocked_reason"])
+
+    def test_signed_chagee_single_cup_rule_blocks_two_drink_matcha_asset(self):
+        evidence = {
+            "ads": [
+                {"ad_id": "ad_101", "ad_copy": "Da Hong Pao and Matcha Tiramisu", "cta": "Order"},
+                {"ad_id": "ad_102", "ad_copy": "Da Hong Pao with Cap", "cta": "Order"},
+            ],
+            "limits": [
+                {"limit_id": "chagee", "scope_id": "scope_1", "ad_id": "ad_101",
+                 "max_spend_usd": 100, "effective_on": "2026-07-23", "reported_on": "2026-07-23",
+                 "reason": "Signed placement handoff: Da Hong Pao with Cap only. Use a single served cocoa-topped cup. An ingredient inset is fine. Two served drinks or any matcha hero are outside the placement."},
+                {"limit_id": "chagee-ok", "scope_id": "scope_1", "ad_id": "ad_102",
+                 "max_spend_usd": 100, "effective_on": "2026-07-23", "reported_on": "2026-07-23",
+                 "reason": "Signed placement handoff: Da Hong Pao with Cap only. Use a single served cocoa-topped cup. An ingredient inset is fine. Two served drinks or any matcha hero are outside the placement."},
+            ],
+        }
+        engine = ConstraintEngine(evidence, "2026-07-24")
+        self.assertFalse(engine.candidate_limit("ad_101", self.scope)["eligible"])
+        self.assertTrue(engine.candidate_limit("ad_102", self.scope)["eligible"])
+
     def test_ledger_enforces_shared_scope_and_pair_caps(self):
         engine = ConstraintEngine(self.evidence, "2026-12-10")
         limits_a = engine.candidate_limit("ad_1", self.scope)
