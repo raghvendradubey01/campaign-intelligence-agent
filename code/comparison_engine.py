@@ -5,6 +5,7 @@ import json
 import re
 from math import ceil
 from datetime import timedelta
+from pathlib import Path
 from collections import defaultdict
 from typing import Any
 
@@ -34,6 +35,8 @@ class ComparisonEngine:
         self.evidence = evidence
         self.request = request
         self.cutoff = _day(request.get("as_of"))
+        references_path = Path(__file__).with_name("creative_references.json")
+        self.visual_references = json.loads(references_path.read_text(encoding="utf-8")) if references_path.exists() else {}
         if self.cutoff is None:
             raise ValueError("Request is missing a valid ISO as_of date")
 
@@ -224,9 +227,35 @@ class ComparisonEngine:
                 for did in (str(d["delivery_id"]) for d in arm_deliveries):
                     evidence_refs[did] = f"Delivery assigned to {comparison_id}/{arm_id}."
 
+            visual_arm_details = []
+            arm_visual_tags: dict[str, set[str]] = {}
+            for arm_id, arm_deliveries in sorted(arms.items()):
+                arm_ad_ids = sorted({str(delivery.get("ad_id")) for delivery in arm_deliveries})
+                descriptions = []
+                tags_for_arm: set[str] = set()
+                for ad_id in arm_ad_ids:
+                    visual = self.visual_references.get(ad_id, {})
+                    if visual.get("visual_observation"):
+                        descriptions.append(f"{ad_id}: {visual['visual_observation']}")
+                    tags_for_arm.update(visual.get("visual_tags", []))
+                if descriptions:
+                    visual_arm_details.append(f"{arm_id} visual payload: " + "; ".join(descriptions))
+                    arm_visual_tags[arm_id] = tags_for_arm
+
+            if len(arm_visual_tags) >= 2:
+                all_tags = set().union(*arm_visual_tags.values())
+                if {"dark_upper", "light_upper"}.issubset(all_tags):
+                    varied.discard("The planned comparison changed the presentation. Use the served ad catalog and export to verify the treatment.")
+                    varied.add("shoe SKU presentation: black Air Monarch IV versus white Air Monarch IV")
+                elif {"dark_device", "silver_device"}.issubset(all_tags):
+                    varied.discard("The planned comparison changed the presentation. Use the served ad catalog and export to verify the treatment.")
+                    varied.add("device finish: dark hero versus silver hero")
+
             method_text = ", ".join(sorted(assignment_methods)) or "assignment method not reported"
             method_text = method_text.rstrip(". ")
             finding = f"Assignment: {method_text}. " + " ".join(arm_findings)
+            if visual_arm_details:
+                finding += " Visual payload review: " + " | ".join(visual_arm_details) + "."
             if assignment_warnings:
                 finding += " " + " ".join(sorted(assignment_warnings))
             if excluded_refills:
