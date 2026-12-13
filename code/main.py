@@ -178,31 +178,31 @@ def run_scored(output_path: Path, trace_path: Path) -> int:
         if len(set(case_ids)) != len(case_ids):
             raise ValueError("Scored request file contains duplicate case_id values")
 
-        with output_path.open("w", encoding="utf-8", newline="") as csv_handle, \\
-             trace_path.open("w", encoding="utf-8", newline="\\n") as trace_handle:
-            writer = csv.DictWriter(
-                csv_handle, fieldnames=OUTPUT_FIELDS, lineterminator="\\n"
-            )
-            writer.writeheader()
-            for index, request in enumerate(requests, start=1):
-                evidence = store.case_evidence(request)
-                plan = DecisionEngine(evidence, request).recommend()
-                writer.writerow({
-                    "case_id": request["case_id"],
-                    "allocations_json": _json_cell(plan["allocations"]),
-                    "unallocated_budget_usd": f'{plan["unallocated_budget_usd"]:.2f}',
-                    "decision_metrics_json": _json_cell(plan["decision_metrics"]),
-                    "creative_recommendations_json": _json_cell(plan["creative_recommendations"]),
-                    "comparisons_json": _json_cell(plan["comparisons"]),
-                    "evidence_refs_json": _json_cell(plan["evidence_refs"]),
-                    "rationale": plan["rationale"],
-                })
-                trace_handle.write(json.dumps(
-                    _trace_record(request, evidence, plan),
-                    ensure_ascii=False, separators=(",", ":"),
-                ) + "\\n")
-                if index % 50 == 0:
-                    print(f"Processed {index}/500 scored requests...")
+        with output_path.open("w", encoding="utf-8", newline="") as csv_handle:
+            with trace_path.open("w", encoding="utf-8", newline="\n") as trace_handle:
+                writer = csv.DictWriter(
+                    csv_handle, fieldnames=OUTPUT_FIELDS, lineterminator="\n"
+                )
+                writer.writeheader()
+                for index, request in enumerate(requests, start=1):
+                    evidence = store.case_evidence(request)
+                    plan = DecisionEngine(evidence, request).recommend()
+                    writer.writerow({
+                        "case_id": request["case_id"],
+                        "allocations_json": _json_cell(plan["allocations"]),
+                        "unallocated_budget_usd": f'{plan["unallocated_budget_usd"]:.2f}',
+                        "decision_metrics_json": _json_cell(plan["decision_metrics"]),
+                        "creative_recommendations_json": _json_cell(plan["creative_recommendations"]),
+                        "comparisons_json": _json_cell(plan["comparisons"]),
+                        "evidence_refs_json": _json_cell(plan["evidence_refs"]),
+                        "rationale": plan["rationale"],
+                    })
+                    trace_handle.write(json.dumps(
+                        _trace_record(request, evidence, plan),
+                        ensure_ascii=False, separators=(",", ":"),
+                    ) + "\n")
+                    if index % 50 == 0:
+                        print(f"Processed {index}/500 scored requests...")
 
     structural_errors = validate(output_path, set(case_ids))
     trace_lines = sum(1 for _ in trace_path.open("r", encoding="utf-8"))
