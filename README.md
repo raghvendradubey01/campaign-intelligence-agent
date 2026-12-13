@@ -103,3 +103,24 @@ py scripts/write_usage_report.py
 The run writes exactly 500 scored rows to the repository-root `output.csv` and one JSONL decision trace per case to `code/agent_traces/scored_run.jsonl`. Each trace records the request cutoff, retrieved source IDs and record counts, reconstructed candidate metrics, comparisons, creative recommendations, allocations, evidence references, and rationale. The trace file is generated locally and ignored by Git; include it in the final `code.zip` after inspecting it. The evaluator writes `code/evaluation/evaluation.md` with one verdict and an evidence/decision audit summary per scored case.
 
 The run command validates the CSV header, JSON arrays, and exact scored case-ID coverage, and checks that there are 500 trace records. Then inspect the evaluation report and perform the representative semantic review; a mechanical pass alone is not a semantic correctness certificate. Do not submit until the 500-case run and reports have been reviewed.
+
+## Submission packaging (Windows)
+
+After reviewing the generated output, evaluator report, usage report, and all 500 decision traces, create the code archive:
+
+```powershell
+py code/main.py --run
+py code/evaluation/main.py output.csv
+py scripts/write_usage_report.py
+powershell -ExecutionPolicy Bypass -File scripts/package_submission.ps1
+```
+
+The packaging script refuses to proceed unless the CSV has 500 unique cases, the JSONL trace has 500 unique case IDs, the evaluation report has 500 per-case verdicts, and the usage report describes a 500-request run. It creates and inspects `code.zip` without adding the dataset or `output.csv`.
+
+For the separate development transcript archive, first create and review the real `log.txt` and `agent-trace.zip` from the coding-tool sessions you actually used. Then run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/package_chat_transcript.ps1
+```
+
+This creates `chat_transcript.zip` with exactly `log.txt` and `agent-trace.zip` at the archive root. The script checks that the inner trace archive is non-empty and verifies the outer archive entries; it does not invent or synthesize session history.
