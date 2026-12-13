@@ -233,18 +233,11 @@ class DecisionEngine:
                   for a in allocations]
         if funded:
             rationale = (
-                "Baseline allocation ranked only settled qualifying outcomes and confirmed "
-                "secondary-limit passes, then applied the shared budget, scope cap, and "
-                "ad/scope cap, and any explicitly signed cross-ad cap. Funded: " + "; ".join(funded) + "."
+                "Funded placements were selected only when the requested primary outcome was "
+                "confirmed by the as_of cutoff and the secondary guardrail was confirmed to pass. "
+                "Shared budget, scope, ad/scope, and applicable signed cross-ad caps were enforced. "
+                "Funded: " + "; ".join(funded) + "."
             )
-            signed_terms = [
-                f'{ad_id}: USD {amount:.2f} per qualifying unit'
-                for ad_id, amount in sorted(self.signed_unit_contributions.items())
-            ]
-            if signed_terms:
-                rationale += " Signed contribution terms applied (already net of returns/credits): " + "; ".join(signed_terms) + "."
-            if self.minimum_confirmed_outcomes is not None:
-                rationale += f" Funding gate applied: at least {self.minimum_confirmed_outcomes} confirmed qualifying outcomes are required."
         else:
             rationale = (
                 "No placement had both settled qualifying-outcome evidence and a confirmed "
@@ -252,8 +245,47 @@ class DecisionEngine:
                 "the budget remains unallocated."
             )
 
-        if reserved_test_budget:
-            rationale += f" Reserved USD {reserved_test_budget:.2f} for the feasible signed two-arm test."
+        rejection_reasons = []
+        for item in candidates:
+            if item["eligible"]:
+                continue
+            primary = item["primary"]
+            secondary = item["secondary"]
+            reasons = []
+            if not item["limits"].get("eligible", False):
+                reasons.append("placement/ad constraint or capacity not satisfied")
+            if primary.get("status") != "confirmed":
+                reasons.append(f'primary evidence is {primary.get("status", "unavailable")}')
+            if self.request.get("secondary_metric") and not self._secondary_passes(item):
+                if secondary.get("status") != "confirmed":
+                    reasons.append(f'secondary evidence is {secondary.get("status", "unavailable")}')
+                elif secondary.get("meets_limit") is False:
+                    reasons.append("secondary guardrail failed")
+            if self.minimum_confirmed_outcomes is not None:
+                confirmed = primary.get("confirmed_outcomes")
+                if confirmed is None or float(confirmed) < self.minimum_confirmed_outcomes:
+                    reasons.append(f'fewer than {self.minimum_confirmed_outcomes} confirmed outcomes')
+            if reasons:
+                rejection_reasons.append(
+                    f'{item["ad_variant_id"]} in {item["scope_id"]}: ' + ", ".join(dict.fromkeys(reasons))
+                )
+        if rejection_reasons:
+            rationale += " Not funded: " + "; ".join(rejection_reasons) + "."
+
+        signed_terms = [
+            f'{ad_id}: USD {amount:.2f} per qualifying unit'
+            for ad_id, amount in sorted(self.signed_unit_contributions.items())
+        ]
+        if signed_terms:
+            rationale += " Signed contribution terms applied (already net of returns/credits): " + "; ".join(signed_terms) + "."
+        if self.minimum_confirmed_outcomes is not None:
+            rationale += f" Funding gate applied: at least {self.minimum_confirmed_outcomes} confirmed qualifying outcomes are required."
+
+        for comparison in comparisons:
+            if comparison.get("status") == "proposed":
+                rationale += " Test proposal: " + str(comparison.get("decision_rule") or "design only") + "."
+            elif comparison.get("status") == "analyzed":
+                rationale += " Historical comparison: " + str(comparison.get("finding") or "")
         return {
             "allocations": allocations,
             "unallocated_budget_usd": unallocated_after_reserve,
