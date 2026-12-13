@@ -16,25 +16,24 @@ class PeerAdRetrievalTests(unittest.TestCase):
         store = CampaignData()
         store._ads_cache = [
             {"ad_id": "ad_renault_1", "campaign_id": "campaign_17", "brand": "Renault"},
-            {"ad_id": "ad_ford_1", "campaign_id": "campaign_22", "brand": "Ford Pro UK"},
-            {"ad_id": "ad_ford_2", "campaign_id": "campaign_23", "brand": "Ford Pro UK"},
-            {"ad_id": "ad_toyota_1", "campaign_id": "campaign_24", "brand": "Toyota"},
+            {"ad_id": "ad_ford_1", "campaign_id": "campaign_17", "brand": "Ford Pro UK", "ad_source": "peer"},
+            {"ad_id": "ad_ford_2", "campaign_id": "campaign_17", "brand": "Ford Pro UK", "ad_source": "peer"},
+            {"ad_id": "ad_toyota_1", "campaign_id": "campaign_24", "brand": "Toyota", "ad_source": "peer"},
         ]
         own = [store._ads_cache[0]]
         peers = store._peer_ads_for_question(
             "Review Renault's existing ads and Ford Pro UK's creative.",
             own,
-            "campaign_17",
         )
         self.assertEqual({ad["ad_id"] for ad in peers}, {"ad_ford_1", "ad_ford_2"})
 
     def test_unmentioned_brands_are_not_added_as_peer_evidence(self):
         store = CampaignData()
         store._ads_cache = [
-            {"ad_id": "ad_ford_1", "campaign_id": "campaign_22", "brand": "Ford Pro UK"},
+            {"ad_id": "ad_ford_1", "campaign_id": "campaign_22", "brand": "Ford Pro UK", "ad_source": "peer"},
         ]
         self.assertEqual(
-            store._peer_ads_for_question("Review the current creative.", [], "campaign_17"),
+            store._peer_ads_for_question("Review the current creative.", []),
             [],
         )
 

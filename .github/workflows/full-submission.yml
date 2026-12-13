@@ -51,6 +51,7 @@ jobs:
         run: |
           python scripts/export_rule_audit.py
           python scripts/export_semantic_audit.py --bundle rule_audit_bundle.json --output output.csv --out semantic_audit_extract.json
+          python scripts/export_creative_media_audit.py
 
       - name: Build and verify code.zip
         run: python scripts/package_submission.py
@@ -68,3 +69,4 @@ jobs:
             code/evaluation/usage_report.md
             semantic_audit_extract.json
             rule_audit_bundle.json
+            creative_media_audit.zip
