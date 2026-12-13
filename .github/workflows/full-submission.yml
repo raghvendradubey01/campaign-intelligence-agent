@@ -2,6 +2,10 @@ name: Full submission build
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/full-submission.yml"
 
 permissions:
   contents: read
