@@ -167,6 +167,7 @@ class DecisionEngineTests(unittest.TestCase):
         metrics_by_ad = {item["ad_variant_id"]: item for item in plan["decision_metrics"]}
         self.assertEqual(metrics_by_ad["ad_09"]["primary"]["value"], 192.0)
         self.assertEqual(metrics_by_ad["ad_11"]["primary"]["value"], 175.0)
+        self.assertIn("Objective ranking (higher net value is better; confirmed primary and secondary-pass candidates): ad_09/s: 192.00 USD; ad_11/s: 175.00 USD.", plan["rationale"])
         self.assertEqual(DecisionEngine._parse_signed_unit_contributions(request["question"], request["as_of"]), {"ad_09": 22.0, "ad_11": 25.0})
         self.assertEqual(
             DecisionEngine._parse_signed_unit_contributions(request["question"], "2026-12-14"),
