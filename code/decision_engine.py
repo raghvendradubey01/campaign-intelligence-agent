@@ -253,7 +253,12 @@ class DecisionEngine:
             secondary = item["secondary"]
             reasons = []
             if not item["limits"].get("eligible", False):
-                reasons.append("placement/ad constraint or capacity not satisfied")
+                blocked = item["limits"].get("blocked_reason")
+                if blocked:
+                    readable = str(blocked).replace("_", " ").strip()
+                    reasons.append(f"placement/ad constraint blocked ({readable})")
+                else:
+                    reasons.append("placement/ad constraint or capacity not satisfied")
             if primary.get("status") != "confirmed":
                 reasons.append(f'primary evidence is {primary.get("status", "unavailable")}')
             if self.request.get("secondary_metric") and not self._secondary_passes(item):
@@ -293,6 +298,24 @@ class DecisionEngine:
             reason = str(recommendation.get("reason") or "")
             if "settled zero" in reason.lower() and "follow-up" in str(recommendation.get("element") or "").lower():
                 rationale += " Follow-up test trigger: the latest settled cohort has zero qualifying outcomes; this is distinct from pending evidence, and the controlled test is limited to one pre-approved creative element."
+
+        # Explain dated cross-ad caps and their actual utilization once per group.
+        cap_summaries = {}
+        for cap in self.constraints.shared_caps:
+            cap_id = cap.get("shared_cap_id")
+            if not cap_id or cap_id in cap_summaries:
+                continue
+            ad_ids = set(map(str, cap.get("ad_ids", [])))
+            used = round(sum(float(a["allocation_usd"]) for a in allocations if str(a["ad_variant_id"]) in ad_ids), 2)
+            cap_amount = float(cap["max_spend_usd"])
+            remaining_cap = max(0.0, round(cap_amount - used, 2))
+            cap_summaries[cap_id] = (
+                f" Shared cap applied: USD {used:.2f} of USD {cap_amount:.2f} "
+                f"used across {', '.join(sorted(ad_ids))}; "
+                f"USD {remaining_cap:.2f} of that shared cap remains (effective {cap['effective_on']})."
+            )
+        if cap_summaries:
+            rationale += "".join(cap_summaries.values())
 
         for comparison in comparisons:
             if comparison.get("status") == "proposed":
