@@ -126,6 +126,11 @@ class DecisionEngine:
                     f"Preserve the current CTA '{cta}' and ensure the cue remains legible in the image/video "
                     "and caption where applicable; do not rely on the landing page alone. "
                     f"Current ad copy: '{copy}'."
+                    + (
+                        " A delivery-promise callout may help late gift shoppers, but include only a retailer-confirmed delivery date/window; do not invent an arrival guarantee."
+                        if "delivery promise callout" in str(self.request.get("question") or "").lower()
+                        else ""
+                    )
                 ),
                 "source_id": ad_id,
                 "reason": (
