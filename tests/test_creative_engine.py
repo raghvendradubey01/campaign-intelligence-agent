@@ -114,6 +114,63 @@ class CreativeEngineTests(unittest.TestCase):
         self.assertIn("top 62% of its height", recommendation["proposed_change"])
         self.assertIn("supplied caption and CTA unchanged", result["evidence_refs"][0]["detail"])
 
+
+    def test_new_still_image_brief_uses_reviewed_renault_and_peer_visual_evidence(self):
+        request = {
+            "as_of": "2026-04-26",
+            "question": (
+                "The Renault dealer group needs a brief for one new still-image ad for Greater London. "
+                "What should a small-fleet owner see in the image, and what should the ad say? "
+                "Review Renault's existing ads and Ford Pro UK's creative."
+            ),
+            "objective": "cost_per_outcome",
+            "success_event": "attended_eligible_kangoo_e_tech_test_drive",
+            "secondary_metric": "dealer_no_show_rate",
+            "secondary_operator": "<=",
+            "secondary_limit_pct": "18",
+        }
+        evidence = {
+            "ads": [
+                {"ad_id": "ad_75", "brand": "Renault", "ad_copy": "Could the Kangoo E-Tech electric work for your next route?", "cta": "Learn More"},
+                {"ad_id": "ad_76", "brand": "Renault", "ad_copy": "Run a small fleet? Book a Kangoo E-Tech electric test drive.", "cta": "Book Now"},
+            ],
+            "peer_ads": [
+                {"ad_id": "ad_78", "brand": "Ford Pro UK", "ad_source": "peer",
+                 "ad_copy": "The E-Transit Custom is the ultimate electrified workhorse."},
+            ],
+            "deliveries": [],
+            "video_segments": [],
+            "limits": [],
+        }
+        result = CreativeEngine(evidence, request).recommend()
+        recommendation = result["recommendations"][0]
+        self.assertIsNone(recommendation["ad_variant_id"])
+        self.assertEqual(recommendation["element"], "new still-image creative brief")
+        self.assertIn("owner-operator", recommendation["proposed_change"])
+        self.assertIn("Ready for your next working day?", recommendation["proposed_change"])
+        self.assertIn("Book Now", recommendation["proposed_change"])
+        self.assertIn("workday-in-action", recommendation["reason"])
+        self.assertEqual(
+            {item["source_id"] for item in result["evidence_refs"]},
+            {"ad_75", "ad_76", "ad_78"},
+        )
+        self.assertEqual(result["comparisons"], [])
+
+    def test_new_still_image_brief_is_not_invented_without_named_peer_asset(self):
+        request = {
+            "as_of": "2026-04-26",
+            "question": "Write a brief for one new still-image ad.",
+        }
+        evidence = {
+            "ads": [{"ad_id": "ad_75", "brand": "Renault"}],
+            "peer_ads": [],
+            "deliveries": [],
+            "video_segments": [],
+            "limits": [],
+        }
+        result = CreativeEngine(evidence, request).recommend()
+        self.assertEqual(result["recommendations"], [])
+
     def test_does_not_invent_a_video_recommendation_without_segments(self):
         request = {
             "as_of": "2026-06-15",
