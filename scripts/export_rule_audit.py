@@ -31,6 +31,8 @@ RULE_PATTERNS = {
     "benchmark": re.compile(r"\bbenchmark\b|\bpeer\b|\bdelivery_\d+ as the reference\b", re.I),
     "test_pricing": re.compile(r"\btest\b|\bexperiment\b|\bproduction note\b|\bsetup fee\b", re.I),
     "zero_or_pending": re.compile(r"\bzero\b|\bpending\b|\bnot settled\b|\bnewer result\b", re.I),
+    "new_creative_brief": re.compile(r"\bnew still-image ad\b|\bbrief for one new still\b|\bnew image ad\b", re.I),
+    "visual_asset_review": re.compile(r"\bwhich image\b|\bproduct image\b|\bthumbnails\b|\bactual .* still\b", re.I),
 }
 
 
