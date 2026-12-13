@@ -212,12 +212,6 @@ class ConstraintEngine:
                     "signed_visual_clearance_failed: paid unit accepts one image showing a real hand "
                     "holding the dark-red case with the camera cutout visible"
                 )
-        if "sponsor has cleared only the financial-services pdf" in reason:
-            if "financial_services_cover" not in tags or "general_engineering_cover" in tags:
-                return (
-                    "signed_visual_clearance_failed: this flight requires the financial-services PDF "
-                    "and its matching visible cover edition"
-                )
         if "use the general engineering pdf this flight" in reason:
             if "general_engineering_cover" not in tags or "financial_services_cover" in tags:
                 return (
