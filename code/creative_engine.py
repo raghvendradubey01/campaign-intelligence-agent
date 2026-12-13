@@ -46,7 +46,8 @@ class CreativeEngine:
         if wants_artwork:
             for limit in self.evidence.get("limits", []):
                 reason = str(limit.get("reason") or "")
-                if "top 76%" not in reason.lower():
+                crop_match = re.search(r"\btop\s+(\d+(?:\.\d+)?)%", reason, re.IGNORECASE)
+                if crop_match is None:
                     continue
                 if not _on_or_before(limit.get("effective_on"), self.cutoff) or not _on_or_before(limit.get("reported_on"), self.cutoff):
                     continue
@@ -57,17 +58,16 @@ class CreativeEngine:
                 extra_recommendations.append({
                     "ad_variant_id": ad_id,
                     "element": "image crop and local artwork clearance",
-                    "reference": "top 76% of image height",
+                    "reference": f"top {float(crop_match.group(1)):g}% of image height",
                     "proposed_change": (
-                        "Use only the top 76% of the shared storefront photo. Keep the supplied "
-                        "Nashik caption and CTA unchanged; exclude artwork showing another store address."
+                        "Apply the active signed artwork clearance exactly: " + reason
                     ),
                     "source_id": source_id,
-                    "reason": "The active signed placement clearance explicitly restricts the next booking to this crop and unchanged local caption/CTA.",
+                    "reason": "The recommendation repeats the active, dated placement clearance rather than inferring a new crop or caption.",
                 })
                 extra_refs.append({
                     "source_id": source_id,
-                    "detail": "Signed storefront artwork clearance: top 76% crop only; supplied Nashik caption and CTA unchanged.",
+                    "detail": "Active signed storefront artwork clearance: " + reason,
                 })
 
         if zero_test_match:

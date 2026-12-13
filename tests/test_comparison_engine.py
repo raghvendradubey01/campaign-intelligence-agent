@@ -141,6 +141,9 @@ class ComparisonEngineTests(unittest.TestCase):
         self.assertIn("24 qualifying outcomes", finding)
         self.assertNotIn("81 qualifying outcomes", finding)
         self.assertIn("no signed cross-list receipt/shopper key", finding)
+        self.assertIn("receipt counts reconcile within each delivery only", finding)
+        self.assertIn("do not claim unique cross-list purchasers", finding)
+        self.assertIn("attribute the aggregate difference causally", finding)
         self.assertIn("refill", finding)
         self.assertTrue(any(ref["source_id"] == "refill" for ref in result["evidence_refs"]))
 
@@ -220,6 +223,60 @@ class ComparisonEngineTests(unittest.TestCase):
         }
         self.assertEqual(ComparisonEngine(evidence, request).analyze()["comparisons"], [])
 
+
+    def test_pending_second_variant_gets_design_only_proposal_without_invented_feasibility(self):
+        request = {
+            "as_of": "2026-10-01",
+            "objective": "cost_per_outcome",
+            "success_event": "first_submitted_review",
+            "secondary_metric": "rework_rate",
+            "secondary_operator": "<=",
+            "secondary_limit_pct": "10",
+            "question": (
+                "The test is awaiting approval. Recommend a comparison if it addresses "
+                "the question. The draft creative question is ‘should the ad show a passing "
+                "test result before the demo preview?’"
+            ),
+        }
+        evidence = {
+            "deliveries": [], "ab_tests": [], "outcomes": [],
+            "secondary_reports": [], "limits": [],
+        }
+        result = ComparisonEngine(evidence, request).analyze()
+        self.assertEqual(len(result["comparisons"]), 1)
+        proposed = result["comparisons"][0]
+        self.assertEqual(proposed["status"], "proposed")
+        self.assertIsNone(proposed["comparison_id"])
+        self.assertEqual(len(proposed["arms"]), 2)
+        self.assertIn("passing test result", proposed["varied"][0])
+        self.assertIn("approval is still pending", proposed["decision_rule"])
+        self.assertIn("No test price, capacity, schedule, or lift is assumed", proposed["decision_rule"])
+        self.assertEqual(result["evidence_refs"], [])
+
+    def test_pending_second_variant_does_not_duplicate_signed_test_proposal(self):
+        request = {
+            "as_of": "2026-01-27",
+            "question": (
+                "The test is awaiting approval. Recommend a comparison if it addresses "
+                "the question. The draft creative question is ‘move eligibility check earlier?’ "
+                "Use the signed quote to decide whether both arms can report by January 31."
+            ),
+        }
+        reason = (
+            "Signed placement clearance. The separate New York test slot is January 28. "
+            "The agreed media floor is $22 for each arm and the experiment readout setup is $6 once. "
+            "Each arm must book 15 distinct eligible recipients, with 34 available per arm in total "
+            "and 18 assigned per arm per day. Allow two days after delivery for fulfillment and "
+            "eligibility reports."
+        )
+        evidence = {
+            "deliveries": [], "ab_tests": [], "outcomes": [], "secondary_reports": [],
+            "limits": [{"limit_id": "signed-quote", "effective_on": "2026-01-26",
+                        "reported_on": "2026-01-26", "reason": reason}],
+        }
+        result = ComparisonEngine(evidence, request).analyze()
+        self.assertEqual(len(result["comparisons"]), 1)
+        self.assertIn("USD 50.00", result["comparisons"][0]["decision_rule"])
 
 if __name__ == "__main__":
     unittest.main()

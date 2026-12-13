@@ -115,9 +115,11 @@ class ComparisonEngine:
                     assignment_methods.add(method)
                 if "repeat shoppers" in method_lower and "no cross-list" in method_lower:
                     assignment_warnings.add(
-                        "Assignment audit reports repeat shoppers in the supplemental open-QR batch "
-                        "and no signed cross-list receipt/shopper key; do not claim cross-list deduplication "
-                        "or a clean causal lift from combined arm totals."
+                        "Assignment audit reports repeat shoppers in the supplemental open-QR batch; "
+                        "receipt counts reconcile within each delivery only, and no signed cross-list "
+                        "receipt/shopper key exists. Report per-delivery aggregates as observed, but do "
+                        "not claim unique cross-list purchasers, deduplicate across arms, or attribute "
+                        "the aggregate difference causally to the changed creative."
                     )
 
             if len(arms) < 2:
@@ -384,6 +386,56 @@ class ComparisonEngine:
                 "recipient availability, daily assignment capacity, and review window."
             )
             break
+
+        # A pending approval is not evidence that a test has run. When the client
+        # explicitly asks how to test a second creative variant, provide a design-only
+        # proposal without inventing price, sample size, timing, or performance claims.
+        question = str(self.request.get("question") or "")
+        question_lower = question.lower()
+        asks_for_future_test = (
+            ("test" in question_lower or "comparison" in question_lower)
+            and any(token in question_lower for token in (
+                "awaiting approval", "second variant", "test later",
+                "recommend a comparison", "how would you test",
+            ))
+        )
+        has_test_proposal = any(item.get("status") == "proposed" for item in comparisons)
+        if asks_for_future_test and not has_test_proposal:
+            creative_question = re.search(
+                r"(?:draft creative question|creative question) is\s*[‘'\"](.+?)[’'\"]",
+                question, re.IGNORECASE,
+            )
+            varied_element = (
+                f"creative decision: {creative_question.group(1).strip()}"
+                if creative_question else "one pre-registered creative element"
+            )
+            comparisons.append({
+                "status": "proposed",
+                "comparison_id": None,
+                "arms": [
+                    "Current approved creative (control)",
+                    "Proposed second creative variant (treatment)",
+                ],
+                "varied": [varied_element],
+                "held_fixed": [
+                    "eligible audience and random assignment",
+                    "placement and offer",
+                    "eligibility and success-event definition",
+                    "measurement and settlement window",
+                    "equal planned spend per arm",
+                ],
+                "decision_rule": (
+                    "Design-only proposal; approval is still pending, so do not launch or "
+                    "reserve spend yet. After written approval, assign mutually exclusive "
+                    "eligible recipients randomly to the two arms and change only the stated "
+                    "creative decision. Pre-register the request's primary success event and "
+                    "secondary guardrail, minimum sample, and full settlement window before "
+                    "delivery. Compare only settled qualifying outcomes; adopt the treatment "
+                    "only if it improves the primary objective without violating the "
+                    "secondary guardrail. No test price, capacity, schedule, or lift is "
+                    "assumed because none is supplied in the evidence."
+                ),
+            })
 
         return {
             "comparisons": comparisons,
