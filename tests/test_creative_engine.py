@@ -361,6 +361,28 @@ class CreativeEngineTests(unittest.TestCase):
                 rec = next(item for item in result["recommendations"] if item["ad_variant_id"] == approved_id)
                 self.assertIn(phrase, rec["proposed_change"])
 
+
+    def test_chagee_single_cup_window_recommends_single_cocoa_topped_asset(self):
+        request = {
+            "as_of": "2026-07-24",
+            "question": "Which image can we put into the placement today, and what visual element should carry over to a refresh?",
+        }
+        evidence = {
+            "ads": [{"ad_id": "ad_101"}, {"ad_id": "ad_102"}],
+            "limits": [
+                {"limit_id": "single-cup-1", "ad_id": "ad_101", "effective_on": "2026-07-23", "reported_on": "2026-07-23",
+                 "reason": "The participating shops can safely show the Da Hong Pao with Cap only. Use a single served cocoa-topped cup. An ingredient inset is fine. Two served drinks or any matcha hero are outside the placement."},
+                {"limit_id": "single-cup-2", "ad_id": "ad_102", "effective_on": "2026-07-23", "reported_on": "2026-07-23",
+                 "reason": "The participating shops can safely show the Da Hong Pao with Cap only. Use a single served cocoa-topped cup. An ingredient inset is fine. Two served drinks or any matcha hero are outside the placement."},
+            ],
+            "deliveries": [],
+            "video_segments": [],
+        }
+        result = CreativeEngine(evidence, request).recommend()
+        rec = next(item for item in result["recommendations"] if item["ad_variant_id"] == "ad_102")
+        self.assertIn("single cocoa-topped Da Hong Pao", rec["proposed_change"])
+        self.assertIn("ingredient inset", rec["proposed_change"])
+
     def test_does_not_invent_a_video_recommendation_without_segments(self):
         request = {
             "as_of": "2026-06-15",
