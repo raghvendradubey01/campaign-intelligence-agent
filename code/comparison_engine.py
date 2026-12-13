@@ -505,10 +505,13 @@ class ComparisonEngine:
                 if not _on_or_before(limit.get("reported_on"), self.cutoff):
                     continue
                 reason = str(limit.get("reason") or "")
-                if (
-                    "white sku display is the only approved presentation" in reason.lower()
-                    or "dark device hero is the version cleared" in reason.lower()
-                ):
+                reason_lower = reason.lower()
+                if any(pattern in reason_lower for pattern in (
+                    "white sku display is the only approved presentation",
+                    "dark device hero is the version cleared",
+                    "use the general engineering pdf this flight",
+                    "model-check education slot needs the written anchoring safety headline",
+                )):
                     active_visual_reasons.append(reason)
             joined_reasons = " ".join(active_visual_reasons).lower()
             if "white sku display is the only approved presentation" in joined_reasons:
