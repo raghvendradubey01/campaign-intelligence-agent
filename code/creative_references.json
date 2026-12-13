@@ -209,7 +209,8 @@
     "visual_tags": [
       "coastal_collection",
       "quietcomfort",
-      "headphones"
+      "headphones",
+      "quietcomfort_headphones"
     ]
   },
   "ad_126": {
@@ -219,7 +220,8 @@
     "visual_tags": [
       "coastal_collection",
       "quietcomfort",
-      "headphones"
+      "headphones",
+      "quietcomfort_headphones"
     ]
   },
   "ad_71": {
@@ -469,6 +471,45 @@
     "visual_tags": [
       "festive_moment",
       "generic_brand_message"
+    ]
+  },
+  "ad_50": {
+    "brand": "Calico Critters",
+    "media_path": "media/barnes-and-noble/calico-critters-cozy-cottage-1540755104503237.mp4",
+    "reviewed_on": "2026-12-13",
+    "visual_observation": "Cozy Cottage playset video; the copy addresses shoppers buying for a Calico Critters fan and checking delivery, which is gift-focused rather than an unboxing.",
+    "visual_tags": [
+      "cozy_cottage",
+      "gift_focused_copy",
+      "delivery_promise",
+      "calico_critters_fan"
+    ]
+  },
+  "ad_12": {
+    "brand": "Starbucks",
+    "media_path": "",
+    "visual_observation": "Caption-only pickup placement; no attached image or video.",
+    "visual_tags": [
+      "caption_only",
+      "pickup_time_promise",
+      "install_now"
+    ]
+  },
+  "ad_13": {
+    "brand": "Starbucks",
+    "media_path": "media/starbucks/scheduled-pickup-1094349916323568.mp4",
+    "visual_observation": "Scheduled pickup video asset; not approved for the current caption-only inventory window.",
+    "visual_tags": [
+      "pickup_selector_video"
+    ]
+  },
+  "ad_146": {
+    "brand": "Starbucks",
+    "media_path": "",
+    "visual_observation": "Copy variant opens with the pickup-time promise: choose a pickup time in the app before leaving.",
+    "visual_tags": [
+      "pickup_time_promise",
+      "caption_copy_variant"
     ]
   }
 }
