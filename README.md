@@ -130,3 +130,7 @@ This creates `chat_transcript.zip` with exactly `log.txt` and `agent-trace.zip` 
 The repository includes a manual workflow named **Full submission build**. In GitHub, open **Actions → Full submission build → Run workflow**. It downloads the public starter dataset, runs unit and published-sample checks, generates the 500 scored plans and per-case traces, runs the full evaluator, creates the usage report and representative semantic-audit extract, packages `code.zip`, and uploads the generated files as a workflow artifact. The workflow does not commit generated submission files to Git.
 
 Review the artifact before submission. In particular, inspect the 500-case evaluation report and the representative semantic audit extract; a green workflow only establishes that its automated checks passed. The separate `chat_transcript.zip` still requires the real development log and coding-session export.
+
+## Campaign creative clearance
+
+The allocator now treats dated signed creative handoffs as placement constraints, not optional copy suggestions. It checks the current ad's copy, CTA, media reference, and reviewed visual tags before allowing spend. The generated output also records the approved image/copy cue and one-variable follow-up tests where requested. The creative_references.json file contains the reviewed visual observations used by these rules; future asset changes should update that file and add a regression test.
