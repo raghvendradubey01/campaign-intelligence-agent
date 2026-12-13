@@ -29,7 +29,7 @@ class CreativeMediaAuditTests(unittest.TestCase):
                 "cases": [{
                     "request": {"case_id": "case_275"},
                     "evidence": {
-                        "ads": [{"ad_id": "ad_75", "brand": "Renault", "media_path": "media/renault/current.jpg\\nmedia/renault/detail.jpg"}],
+                        "ads": [{"ad_id": "ad_75", "brand": "Renault", "media_path": "media/renault/current.jpg\nmedia/renault/detail.jpg"}],
                         "peer_ads": [{"ad_id": "ad_77", "brand": "Ford Pro UK", "media_path": "media/ford/peer.jpg"}],
                     },
                 }],
