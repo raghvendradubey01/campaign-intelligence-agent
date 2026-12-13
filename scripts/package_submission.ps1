@@ -58,6 +58,12 @@ foreach ($Directory in @("code", "scripts", "tests")) {
 Copy-Item -LiteralPath (Join-Path $Root "README.md") -Destination $Stage
 Copy-Item -LiteralPath (Join-Path $Root "requirements.txt") -Destination $Stage
 
+# Remove local caches and diagnostic-only reports from the staged archive.
+Get-ChildItem -LiteralPath $Stage -Directory -Filter "__pycache__" -Recurse |
+    Remove-Item -Recurse -Force
+Get-ChildItem -LiteralPath $Stage -File -Filter "baseline*.md" -Recurse |
+    Remove-Item -Force
+
 if (Test-Path -LiteralPath $ZipPath) {
     Remove-Item -LiteralPath $ZipPath -Force
 }
