@@ -260,7 +260,15 @@ class DecisionEngine:
                 if secondary.get("status") != "confirmed":
                     reasons.append(f'secondary evidence is {secondary.get("status", "unavailable")}')
                 elif secondary.get("meets_limit") is False:
-                    reasons.append("secondary guardrail failed")
+                    observed = secondary.get("value")
+                    limit = secondary.get("limit")
+                    if observed is not None and limit is not None:
+                        reasons.append(
+                            f"secondary guardrail failed ({float(observed):.2f}% observed; "
+                            f"limit {secondary.get('operator') or '<='} {float(limit):.2f}%)"
+                        )
+                    else:
+                        reasons.append("secondary guardrail failed")
             if self.minimum_confirmed_outcomes is not None:
                 confirmed = primary.get("confirmed_outcomes")
                 if confirmed is None or float(confirmed) < self.minimum_confirmed_outcomes:
@@ -281,11 +289,18 @@ class DecisionEngine:
         if self.minimum_confirmed_outcomes is not None:
             rationale += f" Funding gate applied: at least {self.minimum_confirmed_outcomes} confirmed qualifying outcomes are required."
 
+        for recommendation in self.creative_analysis.get("recommendations", []):
+            reason = str(recommendation.get("reason") or "")
+            if "settled zero" in reason.lower() and "follow-up" in str(recommendation.get("element") or "").lower():
+                rationale += " Follow-up test trigger: the latest settled cohort has zero qualifying outcomes; this is distinct from pending evidence, and the controlled test is limited to one pre-approved creative element."
+
         for comparison in comparisons:
             if comparison.get("status") == "proposed":
-                rationale += " Test proposal: " + str(comparison.get("decision_rule") or "design only") + "."
+                detail = str(comparison.get("decision_rule") or "design only").rstrip(". ")
+                rationale += " Test proposal: " + detail + "."
             elif comparison.get("status") == "analyzed":
-                rationale += " Historical comparison: " + str(comparison.get("finding") or "")
+                detail = str(comparison.get("finding") or "").strip()
+                rationale += " Historical comparison: " + detail
         return {
             "allocations": allocations,
             "unallocated_budget_usd": unallocated_after_reserve,

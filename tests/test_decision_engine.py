@@ -59,6 +59,7 @@ class DecisionEngineTests(unittest.TestCase):
         }])
         self.assertEqual(plan["unallocated_budget_usd"], 30.0)
         self.assertEqual(plan["diagnostics"]["ranked_candidate_count"], 1)
+        self.assertIn("15.00% observed; limit <= 8.00%", plan["rationale"])
 
     def test_feasible_signed_test_budget_is_reserved_after_rollout(self):
         request = {
@@ -108,6 +109,7 @@ class DecisionEngineTests(unittest.TestCase):
         self.assertEqual(sum(a["allocation_usd"] for a in plan["allocations"]), 115.0)
         self.assertIn("combined commitments USD 165.00", plan["comparisons"][0]["decision_rule"])
         self.assertIn("USD 50.00 is earmarked within the remaining USD 51.00 unallocated budget", plan["comparisons"][0]["decision_rule"])
+        self.assertNotIn("..", plan["rationale"])
 
     def test_explicit_minimum_confirmed_outcomes_gate_blocks_small_cohorts(self):
         request = {
