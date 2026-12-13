@@ -136,6 +136,33 @@ class ConstraintEngine:
                     "signed_visual_clearance_failed: signed handoff requires the dark device hero; "
                     "the silver-device render is not approved"
                 )
+        if "sponsor has cleared only the financial-services pdf" in reason:
+            if "financial_services_cover" not in tags or "general_engineering_cover" in tags:
+                return (
+                    "signed_visual_clearance_failed: this flight requires the financial-services PDF "
+                    "and its matching visible cover edition"
+                )
+        if "inventory confirmed a caption-only placement" in reason:
+            ad = self.ad_catalog.get(str(ad_id), {})
+            if (
+                str(ad.get("media_path") or "").strip()
+                or "pickup time" not in str(ad.get("ad_copy") or "").lower()
+                or str(ad.get("cta") or "").strip().lower() != "install now"
+            ):
+                return (
+                    "signed_creative_clearance_failed: caption-only inventory requires the pickup-time "
+                    "promise in copy, Install Now, and no attached image or video"
+                )
+        if "provider-monitoring follow-up only" in reason or "artwork must explicitly use provider and model as the dimensions" in reason:
+            ad = self.ad_catalog.get(str(ad_id), {})
+            if (
+                "provider_model_spend_breakdown" not in tags
+                or str(ad.get("cta") or "").strip().lower() != "request a demo"
+            ):
+                return (
+                    "signed_creative_clearance_failed: provider-monitoring placement requires provider/model "
+                    "spend dimensions and the Request a demo CTA"
+                )
         if "paid unit accepts exactly one image" in reason:
             if (
                 "hand_holding_dark_red_case" not in tags
@@ -231,6 +258,10 @@ class ConstraintEngine:
             if "checklist" in ad_copy.lower() or "checklist" in tags:
                 return "placement_creative_requirement_not_met: the approved cue requires a calendar-first text proof with no checklist"
         requirement_lower = requirement.lower()
+        if "quietcomfort coastal collection headphones" in requirement_lower and "quietcomfort_headphones" not in tags:
+            return "placement_creative_requirement_not_met: this placement requires the QuietComfort Coastal Collection headphones creative"
+        if "coastal collection open-ear earbuds" in requirement_lower and "coastal_collection_open_ear_earbuds" not in tags:
+            return "placement_creative_requirement_not_met: this placement requires the Coastal Collection open-ear earbuds still"
         if (
             "weekend retailer availability multipack video" in requirement_lower
             and "weekend_retailer_availability_multipack_video" not in tags
