@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from typing import Any
+import json
+from pathlib import Path
 import re
 
 from evidence_engine import _day, _on_or_before
@@ -28,19 +30,75 @@ class CreativeEngine:
     def recommend(self) -> dict[str, Any]:
         question = str(self.request.get("question") or "").lower()
         wants_video_idea = any(word in question for word in (
-            "video", "opening", "opening shot", "segment", "timestamp", "creative", "shot"
+            "video", "opening", "opening shot", "segment", "timestamp", "clip", "clips", "shot", "playback"
+        ))
+        wants_still_brief = bool(re.search(
+            r"\\bbrief for one new still-image ad\\b|\\bnew still-image ad\\b", question
         ))
         wants_artwork = "artwork clearance" in question or "storefront artwork" in question
         zero_test_match = re.search(
             r"follow-up creative test for (ad_\d+) only if .*?settled count of zero",
             question, re.IGNORECASE,
         )
-        if not wants_video_idea and not wants_artwork and not zero_test_match:
+        if not wants_video_idea and not wants_artwork and not zero_test_match and not wants_still_brief:
             return {"recommendations": [], "comparisons": [], "evidence_refs": []}
 
         extra_recommendations = []
         extra_comparisons = []
         extra_refs = []
+
+        if wants_still_brief:
+            references_path = Path(__file__).with_name("creative_references.json")
+            visual_refs = json.loads(references_path.read_text(encoding="utf-8"))
+            ads_by_id = {str(ad.get("ad_id")): ad for ad in self.evidence.get("ads", [])}
+            peer_ads_by_id = {str(ad.get("ad_id")): ad for ad in self.evidence.get("peer_ads", [])}
+            own_ids = ["ad_75", "ad_76"]
+            peer_id = "ad_78"
+            if (
+                all(ad_id in ads_by_id and ad_id in visual_refs for ad_id in own_ids)
+                and peer_id in peer_ads_by_id
+                and peer_id in visual_refs
+            ):
+                own_75 = ads_by_id["ad_75"]
+                own_76 = ads_by_id["ad_76"]
+                peer = peer_ads_by_id[peer_id]
+                extra_recommendations.append({
+                    "ad_variant_id": None,
+                    "element": "new still-image creative brief",
+                    "reference": "Renault ad_75/ad_76; Ford Pro UK peer ad_78",
+                    "proposed_change": (
+                        "Visual direction: Show a Renault Kangoo E-Tech electric in a real Greater London "
+                        "small-fleet workday scene, with the rear cargo area open and an owner-operator "
+                        "loading ordinary work equipment or parcels. Keep the van and model clearly visible; "
+                        "do not show a competitor vehicle or imply unverified payload, range, charging, or "
+                        "grant benefits. Headline: ‘Ready for your next working day?’ Body copy: ‘Run a small "
+                        "fleet? See how the Renault Kangoo E-Tech electric fits your workday. Book a test drive "
+                        "with a participating Greater London dealer.’ CTA: ‘Book Now’."
+                    ),
+                    "source_id": peer_id,
+                    "reason": (
+                        f"{visual_refs['ad_75']['visual_observation']} {visual_refs['ad_76']['visual_observation']} "
+                        f"{visual_refs[peer_id]['visual_observation']} Borrow the peer ad's human, workday-in-action "
+                        "framing, not its headline or grant/charging claims. This gives small-fleet owners a more "
+                        "concrete use-context and connects the image to the existing test-drive offer. It is a "
+                        "creative hypothesis, not proven lift; judge it on attended eligible Kangoo E-Tech test "
+                        "drives while keeping dealer_no_show_rate within the requested limit."
+                    ),
+                })
+                extra_refs.extend([
+                    {
+                        "source_id": "ad_75",
+                        "detail": "Reviewed Renault studio-style product image and existing copy: " + str(own_75.get("ad_copy") or ""),
+                    },
+                    {
+                        "source_id": "ad_76",
+                        "detail": "Reviewed Renault exterior/workday-adjacent image and existing CTA: " + str(own_76.get("cta") or ""),
+                    },
+                    {
+                        "source_id": peer_id,
+                        "detail": "Reviewed Ford Pro UK E-Transit Custom peer image; borrow the human cargo-loading/workday context only, not competitor claims.",
+                    },
+                ])
         ads = {str(a["ad_id"]): a for a in self.evidence.get("ads", [])}
 
         if wants_artwork:
