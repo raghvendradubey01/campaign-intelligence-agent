@@ -46,7 +46,7 @@ class ConstraintEngine:
         self.visual_references = json.loads(references_path.read_text(encoding="utf-8")) if references_path.exists() else {}
         self.ad_catalog = {str(ad.get("ad_id")): ad for ad in self.evidence.get("ads", [])}
         cue_match = re.search(
-            r"placement approval requires the shipped creative to use (.+?)(?:\\.|$)",
+            r"placement approval requires the shipped creative to use (.+?)(?:\.|$)",
             str(self.request.get("question") or ""), re.IGNORECASE,
         )
         self.placement_requirement = cue_match.group(1).strip() if cue_match else None
@@ -142,7 +142,7 @@ class ConstraintEngine:
         visual = self.visual_references.get(str(ad_id), {})
         ad_copy = str(ad.get("ad_copy") or "")
         tags = set(visual.get("visual_tags", []))
-        if re.search(r"\\bno\\s+checklist\\b", requirement, re.IGNORECASE):
+        if re.search(r"\bno\s+checklist\b", requirement, re.IGNORECASE):
             if "checklist" in ad_copy.lower() or "checklist" in tags:
                 return "placement_creative_requirement_not_met: the approved cue requires a calendar-first text proof with no checklist"
         required = self._creative_tokens(requirement)
