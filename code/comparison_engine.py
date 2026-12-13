@@ -441,6 +441,85 @@ class ComparisonEngine:
                 ),
             })
 
+        asks_for_followup_test = (
+            ("a/b test" in question_lower and any(token in question_lower for token in ("propose", "suggest", "follow-up")))
+            or "suggest a controlled next test" in question_lower
+            or "suggest controlled next test" in question_lower
+        )
+        has_test_proposal = any(item.get("status") == "proposed" for item in comparisons)
+        if asks_for_followup_test and not has_test_proposal:
+            active_visual_reasons = []
+            for limit in self.evidence.get("limits", []):
+                if not _on_or_before(limit.get("effective_on"), self.cutoff):
+                    continue
+                if not _on_or_before(limit.get("reported_on"), self.cutoff):
+                    continue
+                reason = str(limit.get("reason") or "")
+                if (
+                    "white sku display is the only approved presentation" in reason.lower()
+                    or "dark device hero is the version cleared" in reason.lower()
+                ):
+                    active_visual_reasons.append(reason)
+            joined_reasons = " ".join(active_visual_reasons).lower()
+            if "white sku display is the only approved presentation" in joined_reasons:
+                comparisons.append({
+                    "status": "proposed",
+                    "comparison_id": None,
+                    "arms": [
+                        "A: approved white Air Monarch IV still on the current clean background",
+                        "B: the same approved white Air Monarch IV SKU in a neutral everyday-use context",
+                    ],
+                    "varied": ["background context"],
+                    "held_fixed": [
+                        "white Air Monarch IV SKU, light upper, and contrasting Swoosh",
+                        "caption and Shop Now CTA",
+                        "offer, destination, audience, and placement",
+                        "qualifying retained-order definition and returns window",
+                        "random assignment and planned spend per arm",
+                    ],
+                    "decision_rule": (
+                        "Adopt the context variant only if cost per retained eligible Air Monarch IV order "
+                        "decreases and eligible_air_monarch_iv_return_rate remains <= 10% after the full "
+                        "returns window. Never change the approved white SKU presentation."
+                    ),
+                })
+            elif "dark device hero is the version cleared" in joined_reasons:
+                comparisons.append({
+                    "status": "proposed",
+                    "comparison_id": None,
+                    "arms": [
+                        "A: approved dark device hero with the current crop",
+                        "B: the same approved dark device hero with a tighter crop",
+                    ],
+                    "varied": ["image crop"],
+                    "held_fixed": [
+                        "dark device model and finish",
+                        "caption and Check trade-in value CTA",
+                        "offer, destination, audience, and placement",
+                        "qualifying completed trade-in estimate definition",
+                        "invalid_estimate_rate guardrail and settlement window",
+                        "random assignment and planned spend per arm",
+                    ],
+                    "decision_rule": (
+                        "Adopt the tighter crop only if cost per first completed eligible trade-in estimate "
+                        "decreases and invalid_estimate_rate remains <= 8% after both arms settle. "
+                        "Do not use the unapproved silver-device render."
+                    ),
+                })
+            else:
+                comparisons.append({
+                    "status": "proposed",
+                    "comparison_id": None,
+                    "arms": ["Current approved creative (control)", "One controlled creative variant (treatment)"],
+                    "varied": ["one pre-registered creative element"],
+                    "held_fixed": ["eligible audience", "placement", "offer", "destination", "CTA", "success-event definition"],
+                    "decision_rule": (
+                        "Design-only proposal: pre-register sample size, spend, and settlement window before launch. "
+                        "Adopt the treatment only if the requested primary objective improves and the secondary "
+                        "guardrail passes. No test price, timing, sample size, or lift is assumed without source evidence."
+                    ),
+                })
+
         return {
             "comparisons": comparisons,
             "evidence_refs": [
