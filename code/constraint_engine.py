@@ -98,6 +98,45 @@ class ConstraintEngine:
         ))
         return active[-1]
 
+    def _active_scope_creative_limit(self, scope_id: str) -> dict[str, Any] | None:
+        creative_terms = (
+            "artwork", "creative", "visual", "render", "image", "sku", "device", "cover",
+            "pdf", "caption-only", "storefront", "model-check", "provider-monitoring",
+            "team, project", "da hong pao", "e-tech", "single image", "white sku",
+            "financial-services", "general engineering",
+        )
+        candidates = []
+        for limit in self.evidence.get("limits", []):
+            if str(limit.get("scope_id")) != str(scope_id):
+                continue
+            if not _on_or_before(limit.get("effective_on"), self.as_of):
+                continue
+            if not _on_or_before(limit.get("reported_on"), self.as_of):
+                continue
+            reason = str(limit.get("reason") or "").lower()
+            if not any(term in reason for term in creative_terms):
+                continue
+            candidates.append(limit)
+        if not candidates:
+            return None
+        candidates.sort(key=lambda item: (
+            _day(item.get("effective_on")) or _day("0001-01-01"),
+            _day(item.get("reported_on")) or _day("0001-01-01"),
+        ))
+        return candidates[-1]
+
+    @staticmethod
+    def _is_creative_limit(limit: dict[str, Any] | None) -> bool:
+        if limit is None:
+            return False
+        reason = str(limit.get("reason") or "").lower()
+        return any(term in reason for term in (
+            "artwork", "creative", "visual", "render", "image", "sku", "device", "cover",
+            "pdf", "caption-only", "storefront", "model-check", "provider-monitoring",
+            "team, project", "da hong pao", "e-tech", "single image", "white sku",
+            "financial-services", "general engineering",
+        ))
+
     def _visual_clearance_block(self, ad_id: str, limit: dict[str, Any] | None) -> str | None:
         tags = set(self.visual_references.get(str(ad_id), {}).get("visual_tags", []))
         question = str(self.request.get("question") or "").lower()
@@ -311,7 +350,9 @@ class ConstraintEngine:
 
         scope_cap = _number(scope.get("max_spend_usd"))
         limit = self._active_limit(ad_id, scope_id)
-        visual_block = self._visual_clearance_block(ad_id, limit)
+        scope_creative_limit = self._active_scope_creative_limit(scope_id)
+        visual_limit = limit if self._is_creative_limit(limit) else (scope_creative_limit or limit)
+        visual_block = self._visual_clearance_block(ad_id, visual_limit)
         cue_block = self._placement_cue_block(ad_id)
         visual_block = visual_block or cue_block
         ad_cap = _number(limit.get("max_spend_usd")) if limit else None
