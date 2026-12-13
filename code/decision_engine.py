@@ -311,8 +311,8 @@ class DecisionEngine:
             remaining_cap = max(0.0, round(cap_amount - used, 2))
             cap_summaries[cap_id] = (
                 f" Shared cap applied: USD {used:.2f} of USD {cap_amount:.2f} "
-                f"used across {", ".join(sorted(ad_ids))}; "
-                f"USD {remaining_cap:.2f} of that shared cap remains (effective {cap["effective_on"]})."
+                f"used across {', '.join(sorted(ad_ids))}; "
+                f"USD {remaining_cap:.2f} of that shared cap remains (effective {cap['effective_on']})."
             )
         if cap_summaries:
             rationale += "".join(cap_summaries.values())
