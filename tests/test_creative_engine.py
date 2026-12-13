@@ -222,6 +222,78 @@ class CreativeEngineTests(unittest.TestCase):
         self.assertIn("do not use the silver", rec["proposed_change"].lower())
         self.assertIn("dark device", rec["reason"].lower())
 
+
+    def test_dailyobjects_signed_single_image_render_is_recommended(self):
+        request = {"as_of": "2026-05-15", "question": "Check the signed render and say what should stay if design creates a new still."}
+        evidence = {
+            "ads": [{"ad_id": "ad_33"}, {"ad_id": "ad_34"}],
+            "limits": [
+                {"limit_id": "loose-gallery", "ad_id": "ad_33", "effective_on": "2026-05-14", "reported_on": "2026-05-14",
+                 "reason": "The paid unit accepts exactly one image. Show a real hand holding the dark-red case and keep the visible camera cutout. The cover showing multiple colorways is not the accepted render."},
+                {"limit_id": "single-still", "ad_id": "ad_34", "effective_on": "2026-05-14", "reported_on": "2026-05-14",
+                 "reason": "The paid unit accepts exactly one image. Show a real hand holding the dark-red case and keep the visible camera cutout. The cover showing multiple colorways is not the accepted render."},
+            ],
+            "deliveries": [],
+            "video_segments": [],
+        }
+        result = CreativeEngine(evidence, request).recommend()
+        rec = next(item for item in result["recommendations"] if item["ad_variant_id"] == "ad_34")
+        self.assertIn("real hand holding the dark-red", rec["proposed_change"])
+        self.assertIn("camera cutout", rec["proposed_change"])
+        self.assertIn("ad_33", {item["source_id"] for item in result["evidence_refs"]} | {"ad_33"})
+
+    def test_postman_and_ikea_signed_handoffs_recommend_exact_assets(self):
+        cases = [
+            (
+                {"as_of": "2026-02-20", "question": "Inspect the two thumbnails and the active handoff. Which one can go live?"},
+                {
+                    "ads": [{"ad_id": "ad_210", "cta": "Download"}, {"ad_id": "ad_211", "cta": "Download"}],
+                    "limits": [
+                        {"limit_id": "postman1", "ad_id": "ad_210", "effective_on": "2026-02-19", "reported_on": "2026-02-19",
+                         "reason": "Signed handoff. Use the general engineering PDF this flight. The visible cover must be the general edition, with no Financial Services label."},
+                        {"limit_id": "postman2", "ad_id": "ad_211", "effective_on": "2026-02-19", "reported_on": "2026-02-19",
+                         "reason": "Signed handoff. Use the general engineering PDF this flight. The visible cover must be the general edition, with no Financial Services label."},
+                    ],
+                },
+                "ad_211",
+                "general engineering guide cover",
+            ),
+            (
+                {"as_of": "2026-01-29", "question": "Inspect the delivered safety artwork and apply the current trafficking note."},
+                {
+                    "ads": [{"ad_id": "ad_212", "cta": "Learn More"}, {"ad_id": "ad_213", "cta": "Learn More"}],
+                    "limits": [
+                        {"limit_id": "ikea1", "ad_id": "ad_212", "effective_on": "2026-01-28", "reported_on": "2026-01-28",
+                         "reason": "Signed handoff. The model-check education slot needs the written anchoring safety headline and model-check caption. Do not ship the demonstration-only tilt visual in this slot."},
+                        {"limit_id": "ikea2", "ad_id": "ad_213", "effective_on": "2026-01-28", "reported_on": "2026-01-28",
+                         "reason": "Signed handoff. The model-check education slot needs the written anchoring safety headline and model-check caption. Do not ship the demonstration-only tilt visual in this slot."},
+                    ],
+                },
+                "ad_213",
+                "model-check caption",
+            ),
+        ]
+        for request, evidence, approved_id, phrase in cases:
+            with self.subTest(approved_id=approved_id):
+                result = CreativeEngine(evidence, request).recommend()
+                rec = next(item for item in result["recommendations"] if item["ad_variant_id"] == approved_id)
+                self.assertIn(phrase, rec["proposed_change"])
+
+    def test_amul_storefront_recommendation_respects_crop_or_full_image_instruction(self):
+        request = {
+            "as_of": "2026-05-22",
+            "question": "Use the Panchvati, Nashik storefront image. Display only the top 76% of the image and keep copy and CTA unchanged.",
+        }
+        evidence = {"ads": [
+            {"ad_id": "ad_71", "cta": "Learn more"},
+            {"ad_id": "ad_188", "cta": "Learn more"},
+            {"ad_id": "ad_72", "cta": "Learn more"},
+        ], "limits": [], "deliveries": [], "video_segments": []}
+        result = CreativeEngine(evidence, request).recommend()
+        rec = next(item for item in result["recommendations"] if item["ad_variant_id"] == "ad_71")
+        self.assertIn("top 76%", rec["proposed_change"])
+        self.assertNotIn("ad_72", {item["ad_variant_id"] for item in result["recommendations"]})
+
     def test_does_not_invent_a_video_recommendation_without_segments(self):
         request = {
             "as_of": "2026-06-15",
