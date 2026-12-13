@@ -268,7 +268,7 @@ class ComparisonEngineTests(unittest.TestCase):
         result = ComparisonEngine(evidence, request).analyze()
         proposal = next(item for item in result["comparisons"] if item["status"] == "proposed")
         self.assertEqual(proposal["varied"], ["image crop"])
-        self.assertIn("dark device finish and model", proposal["held_fixed"])
+        self.assertIn("dark device model and finish", proposal["held_fixed"])
         self.assertIn("silver-device render", proposal["decision_rule"])
 
     def test_pending_second_variant_gets_design_only_proposal_without_invented_feasibility(self):
