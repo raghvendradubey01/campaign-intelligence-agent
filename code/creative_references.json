@@ -3,7 +3,10 @@
     "brand": "Renault",
     "media_path": "media/renault/discover-kangoo-28046608111677272.jpg",
     "reviewed_on": "2026-12-13",
-    "visual_observation": "White Renault Kangoo van in an isolated studio-style product shot against a plain light grey background; no person or active workday context."
+    "visual_observation": "White Renault Kangoo van in an isolated studio-style product shot against a plain light grey background; no person or active workday context.",
+    "visual_tags": [
+      "generic_kangoo_van"
+    ]
   },
   "ad_76": {
     "brand": "Renault",
