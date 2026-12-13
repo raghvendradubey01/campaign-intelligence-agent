@@ -36,11 +36,12 @@ class CreativeEngine:
             r"\bbrief for one new still-image ad\b|\bnew still-image ad\b", question
         ))
         wants_visual_check = any(term in question for term in (
-            "actual shoe still", "actual product image", "sku presentation",
+            "actual shoe still", "actual product image", "which image", "image", "sku presentation",
             "inventory requirement", "device hero", "approved presentation", "artwork",
             "storefront", "signed render", "thumbnail", "product card", "single image",
             "ownership breakdown", "da hong pao", "exact e-tech", "general engineering",
-            "safety artwork", "panchvati", "camera cutout", "media as served",
+            "safety artwork", "panchvati", "camera cutout", "media as served", "signed creative",
+            "caption and button", "exact trim",
         ))
         wants_artwork = any(term in question for term in (
             "artwork clearance", "storefront artwork", "storefront image", "safety artwork", "signed render"
