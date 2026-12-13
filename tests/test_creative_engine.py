@@ -294,6 +294,95 @@ class CreativeEngineTests(unittest.TestCase):
         self.assertIn("top 76%", rec["proposed_change"])
         self.assertNotIn("ad_72", {item["ad_variant_id"] for item in result["recommendations"]})
 
+
+    def test_ramp_postman_and_starbucks_signed_creative_recommendations(self):
+        cases = [
+            (
+                {"as_of": "2026-01-15", "question": "Reconcile the signed placement note with the actual art and button."},
+                {
+                    "ads": [{"ad_id": "ad_54", "cta": "Learn More"}, {"ad_id": "ad_55", "cta": "Request a demo"}],
+                    "limits": [
+                        {"limit_id": "ramp1", "ad_id": "ad_54", "effective_on": "2026-01-14", "reported_on": "2026-01-14",
+                         "reason": "This awareness placement is for cost ownership. Artwork must show a team, project or key-level ownership breakdown. Keep the low-commitment Learn More action."},
+                        {"limit_id": "ramp2", "ad_id": "ad_55", "effective_on": "2026-01-14", "reported_on": "2026-01-14",
+                         "reason": "Cross-check this unit against the same placement sign-off. This awareness placement is for cost ownership. Artwork must show a team, project or key-level ownership breakdown. Keep the low-commitment Learn More action."},
+                    ],
+                },
+                "ad_54",
+                "team/project/key-owner",
+            ),
+            (
+                {"as_of": "2026-01-15", "question": "Check the current sign-off against both artwork and CTA."},
+                {
+                    "ads": [{"ad_id": "ad_54", "cta": "Learn More"}, {"ad_id": "ad_55", "cta": "Request a demo"}],
+                    "limits": [
+                        {"limit_id": "ramp1", "ad_id": "ad_54", "effective_on": "2026-01-14", "reported_on": "2026-01-14",
+                         "reason": "Provider-monitoring follow-up only. The artwork must explicitly use provider and model as the dimensions for tracing AI spend. The reserved destination requires Request a demo."},
+                        {"limit_id": "ramp2", "ad_id": "ad_55", "effective_on": "2026-01-14", "reported_on": "2026-01-14",
+                         "reason": "Provider-monitoring follow-up only. The artwork must explicitly use provider and model as the dimensions for tracing AI spend. The reserved destination requires Request a demo."},
+                    ],
+                },
+                "ad_55",
+                "provider and model",
+            ),
+            (
+                {"as_of": "2026-02-20", "question": "Inspect the two thumbnails and active handoff. Which one can go live?"},
+                {
+                    "ads": [{"ad_id": "ad_210", "cta": "Download"}, {"ad_id": "ad_211", "cta": "Download"}],
+                    "limits": [
+                        {"limit_id": "postman1", "ad_id": "ad_210", "effective_on": "2026-02-19", "reported_on": "2026-02-19",
+                         "reason": "Signed handoff. The sponsor has cleared only the financial-services PDF and its matching cover. Keep the edition name visible in the delivered artwork."},
+                        {"limit_id": "postman2", "ad_id": "ad_211", "effective_on": "2026-02-19", "reported_on": "2026-02-19",
+                         "reason": "Signed handoff. The sponsor has cleared only the financial-services PDF and its matching cover. Keep the edition name visible in the delivered artwork."},
+                    ],
+                },
+                "ad_210",
+                "financial-services PDF",
+            ),
+            (
+                {"as_of": "2026-06-04", "question": "Confirm which current version meets the signed placement note."},
+                {
+                    "ads": [{"ad_id": "ad_12", "cta": "Install Now", "ad_copy": "Choose a pickup time in the Starbucks app.", "media_path": ""},
+                            {"ad_id": "ad_13", "cta": "Install Now", "ad_copy": "Choose a pickup time in the Starbucks app.", "media_path": "pickup.mp4"}],
+                    "limits": [
+                        {"limit_id": "caption1", "ad_id": "ad_12", "effective_on": "2026-06-03", "reported_on": "2026-06-03",
+                         "reason": "Inventory confirmed a caption-only placement. Show the pickup-time promise in copy with Install Now and send no attached image or video."},
+                        {"limit_id": "caption2", "ad_id": "ad_13", "effective_on": "2026-06-03", "reported_on": "2026-06-03",
+                         "reason": "Inventory confirmed a caption-only placement. Show the pickup-time promise in copy with Install Now and send no attached image or video."},
+                    ],
+                },
+                "ad_12",
+                "attach no image or video",
+            ),
+        ]
+        for request, evidence, approved_id, phrase in cases:
+            with self.subTest(approved_id=approved_id):
+                result = CreativeEngine(evidence, request).recommend()
+                rec = next(item for item in result["recommendations"] if item["ad_variant_id"] == approved_id)
+                self.assertIn(phrase, rec["proposed_change"])
+
+
+    def test_chagee_single_cup_window_recommends_single_cocoa_topped_asset(self):
+        request = {
+            "as_of": "2026-07-24",
+            "question": "Which image can we put into the placement today, and what visual element should carry over to a refresh?",
+        }
+        evidence = {
+            "ads": [{"ad_id": "ad_101"}, {"ad_id": "ad_102"}],
+            "limits": [
+                {"limit_id": "single-cup-1", "ad_id": "ad_101", "effective_on": "2026-07-23", "reported_on": "2026-07-23",
+                 "reason": "The participating shops can safely show the Da Hong Pao with Cap only. Use a single served cocoa-topped cup. An ingredient inset is fine. Two served drinks or any matcha hero are outside the placement."},
+                {"limit_id": "single-cup-2", "ad_id": "ad_102", "effective_on": "2026-07-23", "reported_on": "2026-07-23",
+                 "reason": "The participating shops can safely show the Da Hong Pao with Cap only. Use a single served cocoa-topped cup. An ingredient inset is fine. Two served drinks or any matcha hero are outside the placement."},
+            ],
+            "deliveries": [],
+            "video_segments": [],
+        }
+        result = CreativeEngine(evidence, request).recommend()
+        rec = next(item for item in result["recommendations"] if item["ad_variant_id"] == "ad_102")
+        self.assertIn("single cocoa-topped Da Hong Pao", rec["proposed_change"])
+        self.assertIn("ingredient inset", rec["proposed_change"])
+
     def test_does_not_invent_a_video_recommendation_without_segments(self):
         request = {
             "as_of": "2026-06-15",

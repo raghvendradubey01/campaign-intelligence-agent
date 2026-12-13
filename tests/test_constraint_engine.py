@@ -327,6 +327,90 @@ class ConstraintEngineTests(unittest.TestCase):
         self.assertTrue(engine.candidate_limit("ad_75", self.scope)["eligible"])
         self.assertFalse(engine.candidate_limit("ad_76", self.scope)["eligible"])
 
+
+    def test_scope_signed_provider_monitoring_rule_blocks_unlisted_ownership_ad(self):
+        evidence = {
+            "ads": [
+                {"ad_id": "ad_161", "cta": "See Details"},
+                {"ad_id": "ad_54", "cta": "Learn More"},
+                {"ad_id": "ad_55", "cta": "Request a demo"},
+            ],
+            "limits": [
+                {"limit_id": "provider-scope", "scope_id": "scope_1", "ad_id": "ad_55",
+                 "max_spend_usd": 100, "effective_on": "2026-01-14", "reported_on": "2026-01-14",
+                 "reason": "Provider-monitoring follow-up only. The artwork must explicitly use provider and model as the dimensions for tracing AI spend. The reserved destination requires Request a demo."},
+            ],
+        }
+        engine = ConstraintEngine(evidence, "2026-01-15")
+        self.assertFalse(engine.candidate_limit("ad_161", self.scope)["eligible"])
+        self.assertFalse(engine.candidate_limit("ad_54", self.scope)["eligible"])
+        self.assertTrue(engine.candidate_limit("ad_55", self.scope)["eligible"])
+
+    def test_bose_quietcomfort_placement_blocks_open_ear_variant(self):
+        evidence = {"ads": [
+            {"ad_id": "ad_123", "ad_copy": "Bose Coastal Collection open-ear earbuds"},
+            {"ad_id": "ad_124", "ad_copy": "Bose QuietComfort Coastal Collection headphones"},
+        ]}
+        request = {"question": "Placement approval requires the shipped creative to use QuietComfort Coastal Collection headphones creative."}
+        engine = ConstraintEngine(evidence, "2026-06-01", request)
+        self.assertFalse(engine.candidate_limit("ad_123", self.scope)["eligible"])
+        self.assertTrue(engine.candidate_limit("ad_124", self.scope)["eligible"])
+
+    def test_caption_only_starbucks_handoff_blocks_video_and_allows_copy_only(self):
+        evidence = {
+            "ads": [
+                {"ad_id": "ad_12", "ad_copy": "On a tight break? Order in the Starbucks app and choose a pickup time at a participating store.", "cta": "Install Now", "media_path": ""},
+                {"ad_id": "ad_13", "ad_copy": "On a tight break? Order in the Starbucks app and choose a pickup time at a participating store.", "cta": "Install Now", "media_path": "media/starbucks/scheduled-pickup.mp4"},
+            ],
+            "limits": [
+                {"limit_id": "caption-only", "scope_id": "scope_1", "ad_id": "ad_12",
+                 "max_spend_usd": 130, "effective_on": "2026-06-03", "reported_on": "2026-06-03",
+                 "reason": "Inventory confirmed a caption-only placement. Show the pickup-time promise in copy with Install Now and send no attached image or video."},
+                {"limit_id": "caption-only-2", "scope_id": "scope_1", "ad_id": "ad_13",
+                 "max_spend_usd": 130, "effective_on": "2026-06-03", "reported_on": "2026-06-03",
+                 "reason": "Inventory confirmed a caption-only placement. Show the pickup-time promise in copy with Install Now and send no attached image or video."},
+            ],
+        }
+        engine = ConstraintEngine(evidence, "2026-06-04")
+        self.assertTrue(engine.candidate_limit("ad_12", self.scope)["eligible"])
+        self.assertFalse(engine.candidate_limit("ad_13", self.scope)["eligible"])
+
+    def test_gift_focused_cozy_cottage_cue_allows_only_matching_video(self):
+        evidence = {"ads": [
+            {"ad_id": "ad_50", "ad_copy": "Shopping for a Calico Critters fan? Take a closer look at the Cozy Cottage playset and check delivery before you order."},
+            {"ad_id": "ad_51", "ad_copy": "Set the scene for a new story with the Calico Critters Country Home playset."},
+        ]}
+        request = {"question": "Placement approval requires the shipped creative to use Cozy Cottage unboxing or gift-focused copy."}
+        engine = ConstraintEngine(evidence, "2026-12-18", request)
+        self.assertTrue(engine.candidate_limit("ad_50", self.scope)["eligible"])
+        self.assertFalse(engine.candidate_limit("ad_51", self.scope)["eligible"])
+
+
+    def test_latest_postman_financial_services_handoff_blocks_general_cover(self):
+        evidence = {
+            "ads": [{"ad_id": "ad_210"}, {"ad_id": "ad_211"}],
+            "limits": [
+                {"limit_id": "old-general-210", "scope_id": "scope_1", "ad_id": "ad_210",
+                 "max_spend_usd": 140, "effective_on": "2026-02-17", "reported_on": "2026-02-17",
+                 "reason": "Preliminary slot spec. Use the general engineering PDF this flight."},
+                {"limit_id": "signed-finserv-210", "scope_id": "scope_1", "ad_id": "ad_210",
+                 "max_spend_usd": 140, "effective_on": "2026-02-19", "reported_on": "2026-02-19",
+                 "reason": "Signed trafficking handoff. The sponsor has cleared only the financial-services PDF and its matching cover."},
+                {"limit_id": "old-general-211", "scope_id": "scope_1", "ad_id": "ad_211",
+                 "max_spend_usd": 140, "effective_on": "2026-02-17", "reported_on": "2026-02-17",
+                 "reason": "Preliminary slot spec. Use the general engineering PDF this flight."},
+                {"limit_id": "signed-finserv-211", "scope_id": "scope_1", "ad_id": "ad_211",
+                 "max_spend_usd": 140, "effective_on": "2026-02-19", "reported_on": "2026-02-19",
+                 "reason": "Signed trafficking handoff. The sponsor has cleared only the financial-services PDF and its matching cover."},
+                {"limit_id": "future-general", "scope_id": "scope_1", "ad_id": "ad_210",
+                 "max_spend_usd": 140, "effective_on": "2026-02-21", "reported_on": "2026-02-21",
+                 "reason": "Next booking proposal. Use the general engineering PDF this flight."},
+            ],
+        }
+        engine = ConstraintEngine(evidence, "2026-02-20")
+        self.assertTrue(engine.candidate_limit("ad_210", self.scope)["eligible"])
+        self.assertFalse(engine.candidate_limit("ad_211", self.scope)["eligible"])
+
     def test_ledger_enforces_shared_scope_and_pair_caps(self):
         engine = ConstraintEngine(self.evidence, "2026-12-10")
         limits_a = engine.candidate_limit("ad_1", self.scope)

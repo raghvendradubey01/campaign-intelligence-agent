@@ -98,6 +98,47 @@ class ConstraintEngine:
         ))
         return active[-1]
 
+    def _active_scope_creative_limit(self, scope_id: str) -> dict[str, Any] | None:
+        creative_terms = (
+            "artwork", "creative", "visual", "render", "image", "sku", "device", "cover",
+            "pdf", "caption-only", "storefront", "model-check", "provider-monitoring",
+            "team, project", "da hong pao", "e-tech", "single image", "white sku",
+            "financial-services", "general engineering",
+        )
+        candidates = []
+        for limit in self.evidence.get("limits", []):
+            if str(limit.get("scope_id")) != str(scope_id):
+                continue
+            effective = _date(limit.get("effective_on"))
+            reported = _date(limit.get("reported_on"))
+            if effective is None or reported is None:
+                continue
+            if effective > self.cutoff or reported > self.cutoff:
+                continue
+            reason = str(limit.get("reason") or "").lower()
+            if not any(term in reason for term in creative_terms):
+                continue
+            candidates.append(limit)
+        if not candidates:
+            return None
+        candidates.sort(key=lambda item: (
+            _date(item.get("effective_on")) or date.min,
+            _date(item.get("reported_on")) or date.min,
+        ))
+        return candidates[-1]
+
+    @staticmethod
+    def _is_creative_limit(limit: dict[str, Any] | None) -> bool:
+        if limit is None:
+            return False
+        reason = str(limit.get("reason") or "").lower()
+        return any(term in reason for term in (
+            "artwork", "creative", "visual", "render", "image", "sku", "device", "cover",
+            "pdf", "caption-only", "storefront", "model-check", "provider-monitoring",
+            "team, project", "da hong pao", "e-tech", "single image", "white sku",
+            "financial-services", "general engineering",
+        ))
+
     def _visual_clearance_block(self, ad_id: str, limit: dict[str, Any] | None) -> str | None:
         tags = set(self.visual_references.get(str(ad_id), {}).get("visual_tags", []))
         question = str(self.request.get("question") or "").lower()
@@ -135,6 +176,33 @@ class ConstraintEngine:
                 return (
                     "signed_visual_clearance_failed: signed handoff requires the dark device hero; "
                     "the silver-device render is not approved"
+                )
+        if "sponsor has cleared only the financial-services pdf" in reason:
+            if "financial_services_cover" not in tags or "general_engineering_cover" in tags:
+                return (
+                    "signed_visual_clearance_failed: this flight requires the financial-services PDF "
+                    "and its matching visible cover edition"
+                )
+        if "inventory confirmed a caption-only placement" in reason:
+            ad = self.ad_catalog.get(str(ad_id), {})
+            if (
+                str(ad.get("media_path") or "").strip()
+                or "pickup time" not in str(ad.get("ad_copy") or "").lower()
+                or str(ad.get("cta") or "").strip().lower() != "install now"
+            ):
+                return (
+                    "signed_creative_clearance_failed: caption-only inventory requires the pickup-time "
+                    "promise in copy, Install Now, and no attached image or video"
+                )
+        if "provider-monitoring follow-up only" in reason or "artwork must explicitly use provider and model as the dimensions" in reason:
+            ad = self.ad_catalog.get(str(ad_id), {})
+            if (
+                "provider_model_spend_breakdown" not in tags
+                or str(ad.get("cta") or "").strip().lower() != "request a demo"
+            ):
+                return (
+                    "signed_creative_clearance_failed: provider-monitoring placement requires provider/model "
+                    "spend dimensions and the Request a demo CTA"
                 )
         if "paid unit accepts exactly one image" in reason:
             if (
@@ -231,6 +299,12 @@ class ConstraintEngine:
             if "checklist" in ad_copy.lower() or "checklist" in tags:
                 return "placement_creative_requirement_not_met: the approved cue requires a calendar-first text proof with no checklist"
         requirement_lower = requirement.lower()
+        if "cozy cottage unboxing or gift-focused copy" in requirement_lower and "gift_focused_copy" not in tags and "cozy_cottage_unboxing" not in tags:
+            return "placement_creative_requirement_not_met: this placement requires Cozy Cottage unboxing or gift-focused copy"
+        if "quietcomfort coastal collection headphones" in requirement_lower and "quietcomfort_headphones" not in tags:
+            return "placement_creative_requirement_not_met: this placement requires the QuietComfort Coastal Collection headphones creative"
+        if "coastal collection open-ear earbuds" in requirement_lower and "coastal_collection_open_ear_earbuds" not in tags:
+            return "placement_creative_requirement_not_met: this placement requires the Coastal Collection open-ear earbuds still"
         if (
             "weekend retailer availability multipack video" in requirement_lower
             and "weekend_retailer_availability_multipack_video" not in tags
@@ -272,7 +346,9 @@ class ConstraintEngine:
 
         scope_cap = _number(scope.get("max_spend_usd"))
         limit = self._active_limit(ad_id, scope_id)
-        visual_block = self._visual_clearance_block(ad_id, limit)
+        scope_creative_limit = self._active_scope_creative_limit(scope_id)
+        visual_limit = limit if self._is_creative_limit(limit) else (scope_creative_limit or limit)
+        visual_block = self._visual_clearance_block(ad_id, visual_limit)
         cue_block = self._placement_cue_block(ad_id)
         visual_block = visual_block or cue_block
         ad_cap = _number(limit.get("max_spend_usd")) if limit else None
