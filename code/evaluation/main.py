@@ -31,6 +31,25 @@ def _json_array(row: dict[str, str], column: str) -> list[dict[str, Any]]:
     return value
 
 
+def _output_count(row: dict[str, str], column: str) -> int:
+    """Count parsed output objects for a concise per-case audit trail."""
+    try:
+        value = json.loads(row.get(column, "[]"))
+        return len(value) if isinstance(value, list) else 0
+    except (TypeError, json.JSONDecodeError):
+        return 0
+
+
+def _evidence_summary(evidence: dict[str, Any]) -> str:
+    labels = (
+        ("scopes", "scopes"), ("deliveries", "deliveries"),
+        ("ads", "ads"), ("outcomes", "outcome reports"),
+        ("secondary_reports", "secondary reports"), ("limits", "limit records"),
+        ("ab_tests", "A/B records"), ("video_segments", "video segments"),
+    )
+    return ", ".join(f"{len(evidence.get(key, []))} {label}" for key, label in labels)
+
+
 def _audit_case(request: dict[str, str], row: dict[str, str], store: CampaignData) -> list[str]:
     errors: list[str] = []
     case_id = request["case_id"]
@@ -178,18 +197,32 @@ def main() -> int:
         "## Per-case verdicts",
         "",
     ]
-    for request in requests:
-        case_id = request["case_id"]
-        if case_id not in output_rows:
-            status = "FAIL"
-            reason = "Missing output row."
-        elif error_by_case.get(case_id):
-            status = "FAIL"
-            reason = " ".join(error_by_case[case_id])
-        else:
-            status = "MECHANICAL_PASS"
-            reason = "Output and mechanical budget/eligibility/cap checks passed."
-        lines.append(f"- **{case_id} — {status}:** {reason}")
+    with CampaignData() as report_store:
+        for request in requests:
+            case_id = request["case_id"]
+            row = output_rows.get(case_id)
+            if row is None:
+                status = "FAIL"
+                reason = "Missing output row."
+                audit_steps = "Evidence retrieval and output checks could not be completed."
+            else:
+                if error_by_case.get(case_id):
+                    status = "FAIL"
+                    reason = " ".join(error_by_case[case_id])
+                else:
+                    status = "MECHANICAL_PASS"
+                    reason = "Budget, eligibility, published caps, and funded-evidence status checks passed."
+
+                evidence = report_store.case_evidence(request)
+                audit_steps = (
+                    f"Cutoff {request.get('as_of')}; retrieved {_evidence_summary(evidence)}. "
+                    f"Output contains {_output_count(row, 'allocations_json')} allocations, "
+                    f"{_output_count(row, 'decision_metrics_json')} metric records, "
+                    f"{_output_count(row, 'creative_recommendations_json')} creative recommendations, "
+                    f"{_output_count(row, 'comparisons_json')} comparisons, and "
+                    f"{_output_count(row, 'evidence_refs_json')} evidence references."
+                )
+            lines.append(f"- **{case_id} — {status}:** {reason} **Audit steps:** {audit_steps}")
 
     lines.extend(["", "## Global findings", ""])
     lines.extend([f"- {error}" for error in all_errors] or ["- No structural or mechanical constraint errors detected."])
