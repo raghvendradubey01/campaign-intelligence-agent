@@ -319,9 +319,14 @@ class DecisionEngine:
             for item in ranked_for_explanation:
                 primary_value = item["primary"].get("value")
                 unit = item["primary"].get("unit") or ""
-                if primary_value is None and objective == "net_value" and item.get("signed_unit_contribution_usd") is not None:
+                if (
+                    objective == "net_value"
+                    and item.get("signed_unit_contribution_usd") is not None
+                    and item["primary"].get("status") == "confirmed"
+                    and item["primary"].get("confirmed_outcomes") is not None
+                ):
                     primary_value = (
-                        float(item["primary"].get("confirmed_outcomes") or 0)
+                        float(item["primary"]["confirmed_outcomes"])
                         * float(item["signed_unit_contribution_usd"])
                         - float(item.get("spend_for_primary_usd") or 0)
                     )
