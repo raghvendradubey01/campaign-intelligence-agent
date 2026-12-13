@@ -74,6 +74,48 @@ class ConstraintEngineTests(unittest.TestCase):
         caps = engine.candidate_limit("ad_135", self.scope)["shared_caps"]
         self.assertEqual(caps[0]["max_spend_usd"], 110)
 
+
+    def test_signed_white_sku_clearance_blocks_black_shoe_variant(self):
+        evidence = {"limits": [
+            {"limit_id": "white-clearance", "scope_id": "scope_1", "ad_id": "ad_218",
+             "max_spend_usd": 125, "effective_on": "2026-09-24", "reported_on": "2026-09-24",
+             "reason": "Signed trafficking handoff. The white SKU display is the only approved presentation for this placement. The still must visibly show a light upper and contrasting Swoosh."},
+            {"limit_id": "white-clearance-ok", "scope_id": "scope_1", "ad_id": "ad_219",
+             "max_spend_usd": 125, "effective_on": "2026-09-24", "reported_on": "2026-09-24",
+             "reason": "Signed trafficking handoff. The white SKU display is the only approved presentation for this placement. The still must visibly show a light upper and contrasting Swoosh."},
+        ]}
+        engine = ConstraintEngine(evidence, "2026-09-25")
+        blocked = engine.candidate_limit("ad_218", self.scope)
+        allowed = engine.candidate_limit("ad_219", self.scope)
+        self.assertFalse(blocked["eligible"])
+        self.assertIn("signed_visual_clearance_failed", blocked["blocked_reason"])
+        self.assertTrue(allowed["eligible"])
+
+    def test_signed_dark_device_clearance_blocks_silver_render(self):
+        evidence = {"limits": [
+            {"limit_id": "dark-clearance", "scope_id": "scope_1", "ad_id": "ad_214",
+             "max_spend_usd": 155, "effective_on": "2026-11-05", "reported_on": "2026-11-05",
+             "reason": "Signed handoff. The dark device hero is the version cleared under this display inventory. A silver-device front-and-back render is not approved for this reservation."},
+            {"limit_id": "silver-not-approved", "scope_id": "scope_1", "ad_id": "ad_215",
+             "max_spend_usd": 155, "effective_on": "2026-11-05", "reported_on": "2026-11-05",
+             "reason": "Signed handoff. The dark device hero is the version cleared under this display inventory. A silver-device front-and-back render is not approved for this reservation."},
+        ]}
+        engine = ConstraintEngine(evidence, "2026-11-06")
+        allowed = engine.candidate_limit("ad_214", self.scope)
+        blocked = engine.candidate_limit("ad_215", self.scope)
+        self.assertTrue(allowed["eligible"])
+        self.assertFalse(blocked["eligible"])
+        self.assertIn("dark device hero", blocked["blocked_reason"])
+
+    def test_future_signed_visual_clearance_does_not_block_before_effective_date(self):
+        evidence = {"limits": [{
+            "limit_id": "future-dark-clearance", "scope_id": "scope_1", "ad_id": "ad_215",
+            "max_spend_usd": 155, "effective_on": "2026-11-05", "reported_on": "2026-11-05",
+            "reason": "Signed handoff. The dark device hero is the version cleared under this display inventory. A silver-device front-and-back render is not approved for this reservation.",
+        }]}
+        engine = ConstraintEngine(evidence, "2026-11-04")
+        self.assertTrue(engine.candidate_limit("ad_215", self.scope)["eligible"])
+
     def test_ledger_enforces_shared_scope_and_pair_caps(self):
         engine = ConstraintEngine(self.evidence, "2026-12-10")
         limits_a = engine.candidate_limit("ad_1", self.scope)
