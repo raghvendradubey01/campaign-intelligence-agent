@@ -124,3 +124,9 @@ powershell -ExecutionPolicy Bypass -File scripts/package_chat_transcript.ps1
 ```
 
 This creates `chat_transcript.zip` with exactly `log.txt` and `agent-trace.zip` at the archive root. The script checks that the inner trace archive is non-empty and verifies the outer archive entries; it does not invent or synthesize session history.
+
+## One-click full-dataset build in GitHub Actions
+
+The repository includes a manual workflow named **Full submission build**. In GitHub, open **Actions → Full submission build → Run workflow**. It downloads the public starter dataset, runs unit and published-sample checks, generates the 500 scored plans and per-case traces, runs the full evaluator, creates the usage report and representative semantic-audit extract, packages `code.zip`, and uploads the generated files as a workflow artifact. The workflow does not commit generated submission files to Git.
+
+Review the artifact before submission. In particular, inspect the 500-case evaluation report and the representative semantic audit extract; a green workflow only establishes that its automated checks passed. The separate `chat_transcript.zip` still requires the real development log and coding-session export.
