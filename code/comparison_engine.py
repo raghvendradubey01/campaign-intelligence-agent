@@ -250,6 +250,27 @@ class ComparisonEngine:
                 elif {"dark_device", "silver_device"}.issubset(all_tags):
                     varied.discard("The planned comparison changed the presentation. Use the served ad catalog and export to verify the treatment.")
                     varied.add("device finish: dark hero versus silver hero")
+                elif {"financial_services_cover", "general_engineering_cover"}.issubset(all_tags):
+                    varied.discard("The planned comparison changed the presentation. Use the served ad catalog and export to verify the treatment.")
+                    varied.add("guide cover edition: Financial Services versus general engineering")
+                elif {"demonstration_tilt_visual", "model_check_safety_headline"}.issubset(all_tags):
+                    varied.discard("The planned comparison changed the presentation. Use the served ad catalog and export to verify the treatment.")
+                    varied.add("safety visual: tilted-dresser demonstration versus family-context model-check artwork")
+                elif {"multiple_colorways_gallery", "single_handheld_dark_red_case"}.issubset(all_tags):
+                    varied.discard("The planned comparison changed the presentation. Use the served ad catalog and export to verify the treatment.")
+                    varied.add("asset format: multi-colorway gallery versus single hand-held dark-red case still")
+                elif {"two_served_drinks", "single_served_cup"}.issubset(all_tags):
+                    varied.discard("The planned comparison changed the presentation. Use the served ad catalog and export to verify the treatment.")
+                    varied.add("product presentation: two-drink matcha set versus single Da Hong Pao cup")
+                elif {"team_project_ownership_breakdown", "provider_model_spend_breakdown"}.issubset(all_tags):
+                    varied.discard("The planned comparison changed the presentation. Use the served ad catalog and export to verify the treatment.")
+                    varied.add("AI spend visual: team/project ownership breakdown versus provider/model spend breakdown")
+                elif {"generic_kangoo_van", "e_tech_electric_trim_visible"}.issubset(all_tags):
+                    varied.discard("The planned comparison changed the presentation. Use the served ad catalog and export to verify the treatment.")
+                    varied.add("vehicle artwork: generic Kangoo Van versus visible Kangoo E-Tech Electric trim")
+                elif {"parbhani", "panchvati"}.issubset(all_tags):
+                    varied.discard("The planned comparison changed the presentation. Use the served ad catalog and export to verify the treatment.")
+                    varied.add("storefront location: Parbhani versus Panchvati, Nashik")
 
             method_text = ", ".join(sorted(assignment_methods)) or "assignment method not reported"
             method_text = method_text.rstrip(". ")
@@ -510,6 +531,50 @@ class ComparisonEngine:
                         "Adopt the context variant only if cost per retained eligible Air Monarch IV order "
                         "decreases and eligible_air_monarch_iv_return_rate remains <= 10% after the full "
                         "returns window. Never change the approved white SKU presentation."
+                    ),
+                })
+            elif "use the general engineering pdf this flight" in joined_reasons:
+                comparisons.append({
+                    "status": "proposed",
+                    "comparison_id": None,
+                    "arms": [
+                        "A: approved general engineering guide with the current problem-led API-sprawl message",
+                        "B: the same approved general engineering guide with one pre-approved engineering-outcome message",
+                    ],
+                    "varied": ["headline/message framing"],
+                    "held_fixed": [
+                        "general engineering cover with no Financial Services label",
+                        "US engineering audience and placement",
+                        "guide edition, offer, destination, and Download CTA",
+                        "exact-guide delivery success-event definition",
+                        "random assignment and planned spend per arm",
+                    ],
+                    "decision_rule": (
+                        "Adopt the message variant only if cost per first successful delivery of the exact "
+                        "general engineering guide decreases. Both arms must retain the general-edition cover; "
+                        "do not use the Financial Services cover."
+                    ),
+                })
+            elif "model-check education slot needs the written anchoring safety headline" in joined_reasons:
+                comparisons.append({
+                    "status": "proposed",
+                    "comparison_id": None,
+                    "arms": [
+                        "A: current approved family-context safety headline and model-check caption",
+                        "B: one pre-approved shorter wording of the same safety headline with the same model-check caption",
+                    ],
+                    "varied": ["headline wording"],
+                    "held_fixed": [
+                        "approved family-context safety artwork",
+                        "model-check caption and Learn More CTA",
+                        "audience, placement, offer, and destination",
+                        "fulfilled eligible wall-anchoring kit request definition",
+                        "random assignment and planned spend per arm",
+                    ],
+                    "decision_rule": (
+                        "Adopt the alternate headline only if cost per fulfilled eligible wall-anchoring kit request "
+                        "decreases. Keep the model-check caption and family-context safety image; do not use the "
+                        "demonstration-only tilted-dresser visual."
                     ),
                 })
             elif "dark device hero is the version cleared" in joined_reasons:
