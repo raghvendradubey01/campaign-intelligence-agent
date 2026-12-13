@@ -91,6 +91,29 @@ class CreativeEngineTests(unittest.TestCase):
         self.assertEqual({r["ad_variant_id"] for r in result["recommendations"]}, {"ad_71", "ad_167"})
         self.assertTrue(all("top 76%" in r["proposed_change"] for r in result["recommendations"]))
 
+    def test_storefront_clearance_uses_the_percentage_in_the_active_signed_limit(self):
+        request = {
+            "as_of": "2026-05-22",
+            "question": "Check the signed storefront artwork clearance for the next booking.",
+        }
+        evidence = {
+            "ads": [{"ad_id": "ad_1"}],
+            "deliveries": [],
+            "video_segments": [],
+            "limits": [{
+                "limit_id": "limit_dynamic",
+                "ad_id": "ad_1",
+                "effective_on": "2026-05-21",
+                "reported_on": "2026-05-21",
+                "reason": "Only cleared render is the top 62% of its height; supplied caption and CTA unchanged.",
+            }],
+        }
+        result = CreativeEngine(evidence, request).recommend()
+        recommendation = result["recommendations"][0]
+        self.assertEqual(recommendation["reference"], "top 62% of image height")
+        self.assertIn("top 62% of its height", recommendation["proposed_change"])
+        self.assertIn("supplied caption and CTA unchanged", result["evidence_refs"][0]["detail"])
+
     def test_does_not_invent_a_video_recommendation_without_segments(self):
         request = {
             "as_of": "2026-06-15",
