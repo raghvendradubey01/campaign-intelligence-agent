@@ -31,6 +31,8 @@ RULE_PATTERNS = {
     "benchmark": re.compile(r"\bbenchmark\b|\bpeer\b|\bdelivery_\d+ as the reference\b", re.I),
     "test_pricing": re.compile(r"\btest\b|\bexperiment\b|\bproduction note\b|\bsetup fee\b", re.I),
     "zero_or_pending": re.compile(r"\bzero\b|\bpending\b|\bnot settled\b|\bnewer result\b", re.I),
+    "new_creative_brief": re.compile(r"\bnew still-image ad\b|\bbrief for one new still\b|\bnew image ad\b", re.I),
+    "visual_asset_review": re.compile(r"\bwhich image\b|\bproduct image\b|\bthumbnails\b|\bactual .* still\b", re.I),
 }
 
 
@@ -49,7 +51,7 @@ def select_cases(requests: list[dict[str, Any]], per_rule: int = 2) -> list[dict
     counts = {key: 0 for key in RULE_PATTERNS}
     # Prioritize requests matching the most specific rule categories first.
     ordered_rules = ["shared_cap", "block_booking", "test_pricing", "zero_or_pending",
-                     "deadline", "benchmark", "signed"]
+                     "new_creative_brief", "visual_asset_review", "deadline", "benchmark", "signed"]
     for rule in ordered_rules:
         pattern = RULE_PATTERNS[rule]
         for request in requests:

@@ -128,7 +128,8 @@ def _trace_record(request: dict, evidence: dict, plan: dict) -> dict:
         "as_of": request.get("as_of"),
         "request": {
             key: request.get(key) for key in (
-                "objective", "success_event", "secondary_metric",
+                "question", "decision_deadline", "objective", "success_event",
+                "outcome_value_usd", "incentive_cost_usd", "secondary_metric",
                 "secondary_operator", "secondary_limit_pct", "budget_usd",
             )
         },
