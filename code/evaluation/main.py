@@ -43,7 +43,7 @@ def _output_count(row: dict[str, str], column: str) -> int:
 def _evidence_summary(evidence: dict[str, Any]) -> str:
     labels = (
         ("scopes", "scopes"), ("deliveries", "deliveries"),
-        ("ads", "ads"), ("outcomes", "outcome reports"),
+        ("ads", "ads"), ("peer_ads", "peer ads"), ("outcomes", "outcome reports"),
         ("secondary_reports", "secondary reports"), ("limits", "limit records"),
         ("ab_tests", "A/B records"), ("video_segments", "video segments"),
     )
