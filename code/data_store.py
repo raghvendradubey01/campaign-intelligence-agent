@@ -80,7 +80,7 @@ class CampaignData:
         return ""
 
     def _peer_ads_for_question(
-        self, question: str, own_ads: list[dict[str, Any]]
+        self, question: str, own_ads: list[dict[str, Any]], campaign_id: str | None = None
     ) -> list[dict[str, Any]]:
         """Return only competitor-brand ads explicitly named in the request."""
         if self._ads_cache is None:
@@ -100,6 +100,7 @@ class CampaignData:
         return [
             ad for ad in self._ads_cache
             if str(ad.get("brand") or "").strip().lower() in peer_brands
+            and str(ad.get("campaign_id") or "") != str(campaign_id or "")
         ]
 
     def case_evidence(self, request: dict[str, str]) -> dict[str, Any]:
@@ -133,7 +134,9 @@ class CampaignData:
         if delivery_ids:
             placeholders = ",".join("?" for _ in delivery_ids)
             tests = self.rows("ab_tests", "ab_tests", f"delivery_id IN ({placeholders})", tuple(delivery_ids))
-        peer_ads = self._peer_ads_for_question(request.get("question", ""), ads)
+        peer_ads = self._peer_ads_for_question(
+            request.get("question", ""), ads, request.get("campaign_id")
+        )
         return {
             "brief": self.brief(request["campaign_id"]),
             "scopes": scopes,
