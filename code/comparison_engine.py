@@ -498,12 +498,27 @@ class ComparisonEngine:
         )
         has_test_proposal = any(item.get("status") == "proposed" for item in comparisons)
         if asks_for_followup_test and not has_test_proposal:
-            active_visual_reasons = []
+            latest_limits: dict[tuple[str, str], dict[str, Any]] = {}
             for limit in self.evidence.get("limits", []):
                 if not _on_or_before(limit.get("effective_on"), self.cutoff):
                     continue
                 if not _on_or_before(limit.get("reported_on"), self.cutoff):
                     continue
+                key = (str(limit.get("ad_id") or ""), str(limit.get("scope_id") or ""))
+                current = latest_limits.get(key)
+                candidate_date = (
+                    _day(limit.get("effective_on")) or _day("0001-01-01"),
+                    _day(limit.get("reported_on")) or _day("0001-01-01"),
+                )
+                current_date = (
+                    (_day(current.get("effective_on")) or _day("0001-01-01")),
+                    (_day(current.get("reported_on")) or _day("0001-01-01")),
+                ) if current else None
+                if current is None or candidate_date >= current_date:
+                    latest_limits[key] = limit
+
+            active_visual_reasons = []
+            for limit in latest_limits.values():
                 reason = str(limit.get("reason") or "")
                 reason_lower = reason.lower()
                 if any(pattern in reason_lower for pattern in (
@@ -511,6 +526,7 @@ class ComparisonEngine:
                     "dark device hero is the version cleared",
                     "use the general engineering pdf this flight",
                     "model-check education slot needs the written anchoring safety headline",
+                    "sponsor has cleared only the financial-services pdf",
                 )):
                     active_visual_reasons.append(reason)
             joined_reasons = " ".join(active_visual_reasons).lower()
@@ -534,6 +550,27 @@ class ComparisonEngine:
                         "Adopt the context variant only if cost per retained eligible Air Monarch IV order "
                         "decreases and eligible_air_monarch_iv_return_rate remains <= 10% after the full "
                         "returns window. Never change the approved white SKU presentation."
+                    ),
+                })
+            elif "sponsor has cleared only the financial-services pdf" in joined_reasons:
+                comparisons.append({
+                    "status": "proposed",
+                    "comparison_id": None,
+                    "arms": [
+                        "A: approved financial-services guide with the current API-sprawl message",
+                        "B: the same approved financial-services guide with one pre-approved engineering-outcome message",
+                    ],
+                    "varied": ["headline/message framing"],
+                    "held_fixed": [
+                        "financial-services PDF and matching visible cover edition",
+                        "US engineering audience and placement",
+                        "guide edition, offer, destination, and Download CTA",
+                        "exact-guide delivery success-event definition",
+                        "random assignment and planned spend per arm",
+                    ],
+                    "decision_rule": (
+                        "Adopt the message variant only if cost per first successful delivery of the exact "
+                        "financial-services guide decreases. Keep the financial-services edition visible in both arms."
                     ),
                 })
             elif "use the general engineering pdf this flight" in joined_reasons:
