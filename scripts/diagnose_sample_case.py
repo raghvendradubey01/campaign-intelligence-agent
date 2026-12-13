@@ -56,7 +56,7 @@ def main() -> int:
     print(f"REQUEST SOURCE: {source_name}")
     print("REQUEST")
     print(json.dumps(request, indent=2))
-    print("\\nSCOPES")
+    print("\nSCOPES")
     print(json.dumps(scopes, indent=2))
     if not scope_ids:
         print("No scopes found.")
@@ -68,7 +68,7 @@ def main() -> int:
         f"scope_id IN ({marks})", tuple(scope_ids)
     )
     delivery_ids = [r["delivery_id"] for r in deliveries]
-    print("\\nDELIVERIES")
+    print("\nDELIVERIES")
     print(json.dumps(deliveries, indent=2))
     if not delivery_ids:
         return 0
@@ -82,9 +82,9 @@ def main() -> int:
         "secondary_reports.sqlite", "secondary_reports",
         f"delivery_id IN ({marks})", tuple(delivery_ids)
     )
-    print("\\nRAW OUTCOME REPORTS (including reports after as_of)")
+    print("\nRAW OUTCOME REPORTS (including reports after as_of)")
     print(json.dumps(outcomes, indent=2))
-    print("\\nRAW SECONDARY REPORTS (including reports after as_of)")
+    print("\nRAW SECONDARY REPORTS (including reports after as_of)")
     print(json.dumps(secondary, indent=2))
     return 0
 
