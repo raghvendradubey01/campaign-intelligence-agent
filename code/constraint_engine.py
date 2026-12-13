@@ -173,6 +173,12 @@ class ConstraintEngine:
                     "signed_visual_clearance_failed: paid unit accepts one image showing a real hand "
                     "holding the dark-red case with the camera cutout visible"
                 )
+        if "sponsor has cleared only the financial-services pdf" in reason:
+            if "financial_services_cover" not in tags or "general_engineering_cover" in tags:
+                return (
+                    "signed_visual_clearance_failed: this flight requires the financial-services PDF "
+                    "and its matching visible cover edition"
+                )
         if "use the general engineering pdf this flight" in reason:
             if "general_engineering_cover" not in tags or "financial_services_cover" in tags:
                 return (
@@ -258,6 +264,8 @@ class ConstraintEngine:
             if "checklist" in ad_copy.lower() or "checklist" in tags:
                 return "placement_creative_requirement_not_met: the approved cue requires a calendar-first text proof with no checklist"
         requirement_lower = requirement.lower()
+        if "cozy cottage unboxing or gift-focused copy" in requirement_lower and "gift_focused_copy" not in tags and "cozy_cottage_unboxing" not in tags:
+            return "placement_creative_requirement_not_met: this placement requires Cozy Cottage unboxing or gift-focused copy"
         if "quietcomfort coastal collection headphones" in requirement_lower and "quietcomfort_headphones" not in tags:
             return "placement_creative_requirement_not_met: this placement requires the QuietComfort Coastal Collection headphones creative"
         if "coastal collection open-ear earbuds" in requirement_lower and "coastal_collection_open_ear_earbuds" not in tags:
