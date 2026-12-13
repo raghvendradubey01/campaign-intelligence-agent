@@ -221,6 +221,112 @@ class ConstraintEngineTests(unittest.TestCase):
         self.assertFalse(engine.candidate_limit("ad_75", self.scope)["eligible"])
         self.assertTrue(engine.candidate_limit("ad_76", self.scope)["eligible"])
 
+
+    def test_signed_postman_handoff_blocks_financial_services_cover(self):
+        evidence = {
+            "ads": [
+                {"ad_id": "ad_210"},
+                {"ad_id": "ad_211"},
+            ],
+            "limits": [
+                {"limit_id": "postman", "scope_id": "scope_1", "ad_id": "ad_210",
+                 "max_spend_usd": 140, "effective_on": "2026-02-19", "reported_on": "2026-02-19",
+                 "reason": "Signed trafficking handoff. Use the general engineering PDF this flight. The visible cover must be the general edition, with no 'for Financial Services' label."},
+                {"limit_id": "postman2", "scope_id": "scope_1", "ad_id": "ad_211",
+                 "max_spend_usd": 140, "effective_on": "2026-02-19", "reported_on": "2026-02-19",
+                 "reason": "Signed trafficking handoff. Use the general engineering PDF this flight. The visible cover must be the general edition, with no 'for Financial Services' label."},
+            ],
+        }
+        engine = ConstraintEngine(evidence, "2026-02-20")
+        self.assertFalse(engine.candidate_limit("ad_210", self.scope)["eligible"])
+        self.assertTrue(engine.candidate_limit("ad_211", self.scope)["eligible"])
+
+    def test_signed_ikea_model_check_handoff_blocks_demonstration_tilt(self):
+        evidence = {
+            "ads": [{"ad_id": "ad_212"}, {"ad_id": "ad_213"}],
+            "limits": [
+                {"limit_id": "ikea", "scope_id": "scope_1", "ad_id": "ad_212",
+                 "max_spend_usd": 120, "effective_on": "2026-01-28", "reported_on": "2026-01-28",
+                 "reason": "Signed trafficking handoff. The model-check education slot needs the written anchoring safety headline and model-check caption. Do not ship the demonstration-only tilt visual in this slot."},
+                {"limit_id": "ikea2", "scope_id": "scope_1", "ad_id": "ad_213",
+                 "max_spend_usd": 120, "effective_on": "2026-01-28", "reported_on": "2026-01-28",
+                 "reason": "Signed trafficking handoff. The model-check education slot needs the written anchoring safety headline and model-check caption. Do not ship the demonstration-only tilt visual in this slot."},
+            ],
+        }
+        engine = ConstraintEngine(evidence, "2026-01-29")
+        self.assertFalse(engine.candidate_limit("ad_212", self.scope)["eligible"])
+        self.assertTrue(engine.candidate_limit("ad_213", self.scope)["eligible"])
+
+    def test_signed_dailyobjects_handoff_requires_single_handheld_render(self):
+        evidence = {
+            "ads": [{"ad_id": "ad_33"}, {"ad_id": "ad_34"}],
+            "limits": [
+                {"limit_id": "dailyobjects", "scope_id": "scope_1", "ad_id": "ad_33",
+                 "max_spend_usd": 150, "effective_on": "2026-05-14", "reported_on": "2026-05-14",
+                 "reason": "Signed handoff. The paid unit accepts exactly one image. Show a real hand holding the dark-red case and keep the visible camera cutout. The cover showing multiple colorways is not the accepted render."},
+                {"limit_id": "dailyobjects2", "scope_id": "scope_1", "ad_id": "ad_34",
+                 "max_spend_usd": 150, "effective_on": "2026-05-14", "reported_on": "2026-05-14",
+                 "reason": "Signed handoff. The paid unit accepts exactly one image. Show a real hand holding the dark-red case and keep the visible camera cutout. The cover showing multiple colorways is not the accepted render."},
+            ],
+        }
+        engine = ConstraintEngine(evidence, "2026-05-15")
+        self.assertFalse(engine.candidate_limit("ad_33", self.scope)["eligible"])
+        self.assertTrue(engine.candidate_limit("ad_34", self.scope)["eligible"])
+
+    def test_chagee_current_matcha_slot_requires_both_matcha_presentations(self):
+        evidence = {
+            "ads": [{"ad_id": "ad_101"}, {"ad_id": "ad_102"}],
+            "limits": [
+                {"limit_id": "chagee", "scope_id": "scope_1", "ad_id": "ad_101",
+                 "max_spend_usd": 135, "effective_on": "2026-07-23", "reported_on": "2026-07-23",
+                 "reason": "The current pickup card must show both matcha presentations together, including the green-topped cup. Single-serve oolong artwork is excluded from this placement."},
+                {"limit_id": "chagee2", "scope_id": "scope_1", "ad_id": "ad_102",
+                 "max_spend_usd": 135, "effective_on": "2026-07-23", "reported_on": "2026-07-23",
+                 "reason": "The current pickup card must show both matcha presentations together, including the green-topped cup. Single-serve oolong artwork is excluded from this placement."},
+            ],
+        }
+        engine = ConstraintEngine(evidence, "2026-07-24")
+        self.assertTrue(engine.candidate_limit("ad_101", self.scope)["eligible"])
+        self.assertFalse(engine.candidate_limit("ad_102", self.scope)["eligible"])
+
+    def test_redbull_weekend_and_festive_cues_select_distinct_video_ads(self):
+        evidence = {"ads": [
+            {"ad_id": "ad_67", "ad_copy": "Getting together over the holidays? Look for the featured Red Bull multipack at a participating retailer."},
+            {"ad_id": "ad_68", "ad_copy": "Picking up drinks for the weekend? Check whether the featured Red Bull multipack is available from your retailer."},
+            {"ad_id": "ad_70", "ad_copy": "A season full of plans? Red Bull gives you wiiings."},
+        ]}
+        weekend = ConstraintEngine(
+            evidence, "2026-12-18",
+            {"question": "Placement approval requires the shipped creative to use weekend retailer availability multipack video."},
+        )
+        festive = ConstraintEngine(
+            evidence, "2026-12-18",
+            {"question": "Placement approval requires the shipped creative to use festive get-together multipack video."},
+        )
+        self.assertFalse(weekend.candidate_limit("ad_67", self.scope)["eligible"])
+        self.assertTrue(weekend.candidate_limit("ad_68", self.scope)["eligible"])
+        self.assertTrue(festive.candidate_limit("ad_67", self.scope)["eligible"])
+        self.assertFalse(festive.candidate_limit("ad_68", self.scope)["eligible"])
+
+    def test_renault_consideration_slot_requires_learn_more_and_e_tech_caption(self):
+        evidence = {
+            "ads": [
+                {"ad_id": "ad_75", "cta": "Learn More", "ad_copy": "Could the Kangoo E-Tech electric work for your next route?"},
+                {"ad_id": "ad_76", "cta": "Book Now", "ad_copy": "Run a small fleet? Book a Kangoo E-Tech electric test drive."},
+            ],
+            "limits": [
+                {"limit_id": "renault-consideration", "scope_id": "scope_1", "ad_id": "ad_75",
+                 "max_spend_usd": 100, "effective_on": "2026-04-23", "reported_on": "2026-04-23",
+                 "reason": "The consideration page uses Learn More and needs the caption to ask how the exact electric trim fits a route. The picture may carry the generic Kangoo Van title."},
+                {"limit_id": "renault-consideration2", "scope_id": "scope_1", "ad_id": "ad_76",
+                 "max_spend_usd": 100, "effective_on": "2026-04-23", "reported_on": "2026-04-23",
+                 "reason": "The consideration page uses Learn More and needs the caption to ask how the exact electric trim fits a route. The picture may carry the generic Kangoo Van title."},
+            ],
+        }
+        engine = ConstraintEngine(evidence, "2026-04-24")
+        self.assertTrue(engine.candidate_limit("ad_75", self.scope)["eligible"])
+        self.assertFalse(engine.candidate_limit("ad_76", self.scope)["eligible"])
+
     def test_ledger_enforces_shared_scope_and_pair_caps(self):
         engine = ConstraintEngine(self.evidence, "2026-12-10")
         limits_a = engine.candidate_limit("ad_1", self.scope)
