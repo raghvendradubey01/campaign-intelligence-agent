@@ -22,3 +22,8 @@ rule_audit_bundle.json
 /submission-stage/
 
 semantic_audit_extract.json
+
+/code/evaluation/evaluation.md
+/code/evaluation/usage_report.md
+/code/evaluation/baseline_evaluation.md
+/code/evaluation/baseline_sample_evaluation.md
