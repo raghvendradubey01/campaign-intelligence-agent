@@ -226,6 +226,51 @@ class ComparisonEngineTests(unittest.TestCase):
         self.assertEqual(ComparisonEngine(evidence, request).analyze()["comparisons"], [])
 
 
+
+    def test_proposes_followup_ab_test_while_preserving_signed_white_sku(self):
+        request = {
+            "as_of": "2026-09-25",
+            "question": "Propose one follow-up A/B test on the rollout-ready creative. Keep the approved SKU presentation fixed.",
+            "success_event": "retained_eligible_air_monarch_iv_order",
+            "objective": "cost_per_outcome",
+            "secondary_metric": "eligible_air_monarch_iv_return_rate",
+            "secondary_operator": "<=",
+            "secondary_limit_pct": "10",
+        }
+        evidence = {"deliveries": [], "outcomes": [], "secondary_reports": [], "ab_tests": [], "limits": [{
+            "limit_id": "limit_white",
+            "effective_on": "2026-09-24",
+            "reported_on": "2026-09-24",
+            "reason": "The white SKU display is the only approved presentation for this placement. The still must visibly show a light upper and contrasting Swoosh.",
+        }]}
+        result = ComparisonEngine(evidence, request).analyze()
+        proposal = next(item for item in result["comparisons"] if item["status"] == "proposed")
+        self.assertEqual(proposal["varied"], ["background context"])
+        self.assertIn("white Air Monarch IV SKU", proposal["held_fixed"][0])
+        self.assertIn("returns window", proposal["decision_rule"])
+
+    def test_proposes_followup_test_that_keeps_dark_device_hero(self):
+        request = {
+            "as_of": "2026-11-06",
+            "question": "Suggest a controlled next test. Propose one follow-up A/B test on the rollout-ready creative.",
+            "success_event": "first_completed_eligible_trade_in_estimate",
+            "objective": "cost_per_outcome",
+            "secondary_metric": "invalid_estimate_rate",
+            "secondary_operator": "<=",
+            "secondary_limit_pct": "8",
+        }
+        evidence = {"deliveries": [], "outcomes": [], "secondary_reports": [], "ab_tests": [], "limits": [{
+            "limit_id": "limit_dark",
+            "effective_on": "2026-11-05",
+            "reported_on": "2026-11-05",
+            "reason": "The dark device hero is the version cleared under this display inventory. A silver-device front-and-back render is not approved for this reservation.",
+        }]}
+        result = ComparisonEngine(evidence, request).analyze()
+        proposal = next(item for item in result["comparisons"] if item["status"] == "proposed")
+        self.assertEqual(proposal["varied"], ["image crop"])
+        self.assertIn("dark device finish and model", proposal["held_fixed"])
+        self.assertIn("silver-device render", proposal["decision_rule"])
+
     def test_pending_second_variant_gets_design_only_proposal_without_invented_feasibility(self):
         request = {
             "as_of": "2026-10-01",
