@@ -18,3 +18,5 @@ evaluation/baseline_sample_evaluation.md
 rule_audit_bundle.json
 
 /code/agent_traces/
+
+/submission-stage/
