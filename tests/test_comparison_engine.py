@@ -349,6 +349,34 @@ class ComparisonEngineTests(unittest.TestCase):
         self.assertIn("approved family-context safety artwork", proposal["held_fixed"])
         self.assertIn("demonstration-only tilted-dresser visual", proposal["decision_rule"])
 
+
+    def test_postman_test_uses_latest_financial_services_handoff_not_superseded_general_pdf(self):
+        request = {
+            "as_of": "2026-02-20",
+            "question": "Propose one follow-up A/B test on the rollout-ready creative.",
+            "success_event": "first_successful_delivery_of_exact_financial_services_guide",
+            "objective": "cost_per_outcome",
+        }
+        evidence = {
+            "deliveries": [], "outcomes": [], "secondary_reports": [], "ab_tests": [],
+            "limits": [
+                {"limit_id": "old-general", "scope_id": "scope_1", "ad_id": "ad_210",
+                 "effective_on": "2026-02-17", "reported_on": "2026-02-17",
+                 "reason": "Preliminary slot spec. Use the general engineering PDF this flight."},
+                {"limit_id": "signed-finserv", "scope_id": "scope_1", "ad_id": "ad_210",
+                 "effective_on": "2026-02-19", "reported_on": "2026-02-19",
+                 "reason": "Signed trafficking handoff. The sponsor has cleared only the financial-services PDF and its matching cover."},
+                {"limit_id": "future-general", "scope_id": "scope_1", "ad_id": "ad_210",
+                 "effective_on": "2026-02-21", "reported_on": "2026-02-21",
+                 "reason": "Next booking proposal. Use the general engineering PDF this flight."},
+            ],
+        }
+        result = ComparisonEngine(evidence, request).analyze()
+        proposal = next(item for item in result["comparisons"] if item["status"] == "proposed")
+        self.assertIn("financial-services", proposal["arms"][0])
+        self.assertIn("financial-services PDF", proposal["held_fixed"][0])
+        self.assertNotIn("general engineering cover", " ".join(proposal["held_fixed"]))
+
     def test_pending_second_variant_gets_design_only_proposal_without_invented_feasibility(self):
         request = {
             "as_of": "2026-10-01",
