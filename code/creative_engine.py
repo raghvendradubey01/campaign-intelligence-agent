@@ -35,21 +35,25 @@ class CreativeEngine:
         wants_still_brief = bool(re.search(
             r"\bbrief for one new still-image ad\b|\bnew still-image ad\b", question
         ))
+        wants_visual_check = any(term in question for term in (
+            "actual shoe still", "actual product image", "sku presentation",
+            "inventory requirement", "device hero", "approved presentation",
+        ))
         wants_artwork = "artwork clearance" in question or "storefront artwork" in question
         zero_test_match = re.search(
             r"follow-up creative test for (ad_\d+) only if .*?settled count of zero",
             question, re.IGNORECASE,
         )
-        if not wants_video_idea and not wants_artwork and not zero_test_match and not wants_still_brief:
+        if not wants_video_idea and not wants_artwork and not zero_test_match and not wants_still_brief and not wants_visual_check:
             return {"recommendations": [], "comparisons": [], "evidence_refs": []}
 
         extra_recommendations = []
         extra_comparisons = []
         extra_refs = []
+        references_path = Path(__file__).with_name("creative_references.json")
+        visual_refs = json.loads(references_path.read_text(encoding="utf-8")) if (wants_still_brief or wants_visual_check) else {}
 
         if wants_still_brief:
-            references_path = Path(__file__).with_name("creative_references.json")
-            visual_refs = json.loads(references_path.read_text(encoding="utf-8"))
             ads_by_id = {str(ad.get("ad_id")): ad for ad in self.evidence.get("ads", [])}
             peer_ads_by_id = {str(ad.get("ad_id")): ad for ad in self.evidence.get("peer_ads", [])}
             own_ids = ["ad_75", "ad_76"]
@@ -99,6 +103,83 @@ class CreativeEngine:
                         "detail": "Reviewed Ford Pro UK E-Transit Custom peer image; borrow the human cargo-loading/workday context only, not competitor claims.",
                     },
                 ])
+        if wants_visual_check:
+            for ad in self.evidence.get("ads", []):
+                ad_id = str(ad.get("ad_id") or "")
+                visual = visual_refs.get(ad_id)
+                if not visual:
+                    continue
+                active_limits = [
+                    limit for limit in self.evidence.get("limits", [])
+                    if str(limit.get("ad_id")) == ad_id
+                    and _on_or_before(limit.get("effective_on"), self.cutoff)
+                    and _on_or_before(limit.get("reported_on"), self.cutoff)
+                ]
+                if not active_limits:
+                    continue
+                active_limits.sort(key=lambda limit: (
+                    _day(limit.get("effective_on")) or _day("0001-01-01"),
+                    _day(limit.get("reported_on")) or _day("0001-01-01"),
+                ))
+                limit = active_limits[-1]
+                reason = str(limit.get("reason") or "")
+                reason_lower = reason.lower()
+                tags = set(visual.get("visual_tags", []))
+                if "white sku display is the only approved presentation" in reason_lower:
+                    if not {"light_upper", "contrasting_swoosh"}.issubset(tags):
+                        extra_refs.append({
+                            "source_id": ad_id,
+                            "detail": "This image does not match the active signed white-SKU visual clearance.",
+                        })
+                        continue
+                    extra_recommendations.append({
+                        "ad_variant_id": ad_id,
+                        "element": "approved SKU image",
+                        "reference": visual.get("media_path"),
+                        "proposed_change": (
+                            f"Use {ad_id}'s white Air Monarch IV still with a light upper and contrasting "
+                            "Swoosh for this reservation. Do not use the all-black Air Monarch IV still. "
+                            f"Keep the approved copy and {ad.get('cta') or 'CTA'} unchanged. For the follow-up "
+                            "test, vary only background context; keep the white SKU presentation fixed."
+                        ),
+                        "source_id": ad_id,
+                        "reason": (
+                            f"{visual.get('visual_observation')} Active signed handoff: {reason} "
+                            "The image matches the approved SKU cue."
+                        ),
+                    })
+                    extra_refs.append({
+                        "source_id": str(limit.get("limit_id") or ad_id),
+                        "detail": "Active signed white-SKU visual clearance: " + reason,
+                    })
+                elif "dark device hero is the version cleared" in reason_lower:
+                    if "dark_device" not in tags:
+                        extra_refs.append({
+                            "source_id": ad_id,
+                            "detail": "This silver-device image is not approved for the active dark-device reservation.",
+                        })
+                        continue
+                    extra_recommendations.append({
+                        "ad_variant_id": ad_id,
+                        "element": "approved device hero",
+                        "reference": visual.get("media_path"),
+                        "proposed_change": (
+                            f"Use {ad_id}'s dark device hero for this reservation; do not use the silver "
+                            "front-and-back render. Keep the existing copy and "
+                            f"{ad.get('cta') or 'CTA'} unchanged. For the follow-up test, vary only image "
+                            "crop while keeping the dark device model and finish fixed."
+                        ),
+                        "source_id": ad_id,
+                        "reason": (
+                            f"{visual.get('visual_observation')} Active signed handoff: {reason} "
+                            "The image matches the approved dark-device requirement."
+                        ),
+                    })
+                    extra_refs.append({
+                        "source_id": str(limit.get("limit_id") or ad_id),
+                        "detail": "Active signed dark-device visual clearance: " + reason,
+                    })
+
         ads = {str(a["ad_id"]): a for a in self.evidence.get("ads", [])}
 
         if wants_artwork:

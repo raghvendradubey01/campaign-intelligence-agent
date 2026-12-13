@@ -171,6 +171,57 @@ class CreativeEngineTests(unittest.TestCase):
         result = CreativeEngine(evidence, request).recommend()
         self.assertEqual(result["recommendations"], [])
 
+
+    def test_signed_white_sku_visual_recommends_only_matching_asset(self):
+        request = {
+            "as_of": "2026-09-25",
+            "question": "Match the current handoff to the actual shoe still and preserve the approved SKU presentation.",
+        }
+        evidence = {
+            "ads": [
+                {"ad_id": "ad_218", "cta": "Shop Now"},
+                {"ad_id": "ad_219", "cta": "Shop Now"},
+            ],
+            "limits": [
+                {"limit_id": "limit_218", "ad_id": "ad_218", "effective_on": "2026-09-24",
+                 "reported_on": "2026-09-24", "reason": "The white SKU display is the only approved presentation for this placement. The still must visibly show a light upper and contrasting Swoosh."},
+                {"limit_id": "limit_219", "ad_id": "ad_219", "effective_on": "2026-09-24",
+                 "reported_on": "2026-09-24", "reason": "The white SKU display is the only approved presentation for this placement. The still must visibly show a light upper and contrasting Swoosh."},
+            ],
+            "deliveries": [],
+            "video_segments": [],
+        }
+        result = CreativeEngine(evidence, request).recommend()
+        rec = next(item for item in result["recommendations"] if item["element"] == "approved SKU image")
+        self.assertEqual(rec["ad_variant_id"], "ad_219")
+        self.assertIn("Do not use the all-black", rec["proposed_change"])
+        self.assertIn("light upper", rec["reason"])
+
+    def test_signed_dark_device_visual_recommends_dark_hero_not_silver(self):
+        request = {
+            "as_of": "2026-11-06",
+            "question": "Check the actual product image against the active inventory requirement.",
+        }
+        evidence = {
+            "ads": [
+                {"ad_id": "ad_214", "cta": "Check trade-in value"},
+                {"ad_id": "ad_215", "cta": "Check trade-in value"},
+            ],
+            "limits": [
+                {"limit_id": "limit_214", "ad_id": "ad_214", "effective_on": "2026-11-05",
+                 "reported_on": "2026-11-05", "reason": "The dark device hero is the version cleared under this display inventory. A silver-device front-and-back render is not approved for this reservation."},
+                {"limit_id": "limit_215", "ad_id": "ad_215", "effective_on": "2026-11-05",
+                 "reported_on": "2026-11-05", "reason": "The dark device hero is the version cleared under this display inventory. A silver-device front-and-back render is not approved for this reservation."},
+            ],
+            "deliveries": [],
+            "video_segments": [],
+        }
+        result = CreativeEngine(evidence, request).recommend()
+        rec = next(item for item in result["recommendations"] if item["element"] == "approved device hero")
+        self.assertEqual(rec["ad_variant_id"], "ad_214")
+        self.assertIn("do not use the silver", rec["proposed_change"].lower())
+        self.assertIn("dark device", rec["reason"].lower())
+
     def test_does_not_invent_a_video_recommendation_without_segments(self):
         request = {
             "as_of": "2026-06-15",
