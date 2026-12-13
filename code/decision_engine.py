@@ -176,6 +176,8 @@ class DecisionEngine:
 
         placement_recommendations = self._placement_cue_recommendations(allocations)
         creative_recommendations = list(self.creative_analysis["recommendations"]) + placement_recommendations
+        placement_recommendations = self._placement_cue_recommendations(allocations)
+        creative_recommendations = list(self.creative_analysis["recommendations"]) + placement_recommendations
         decision_metrics = []
         evidence_refs_by_id: dict[str, str] = {}
         for ref in self.comparison_analysis["evidence_refs"] + self.creative_analysis["evidence_refs"]:
@@ -197,6 +199,8 @@ class DecisionEngine:
                     f'Client request states a shared cap of USD {shared_cap["max_spend_usd"]:.2f} '
                     f'for {", ".join(shared_cap["ad_ids"])}, effective {shared_cap["effective_on"]}.'
                 )
+        for recommendation in placement_recommendations:
+            evidence_refs_by_id[recommendation["source_id"]] = recommendation["reason"]
         if self.signed_unit_contributions:
             evidence_refs_by_id[self.request["case_id"]] = (
                 "Client request supplies signed per-qualifying-unit contribution terms; "
