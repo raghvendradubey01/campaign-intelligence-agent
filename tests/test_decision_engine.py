@@ -162,6 +162,9 @@ class DecisionEngineTests(unittest.TestCase):
         }
         plan = DecisionEngine(evidence, request).recommend()
         self.assertEqual(plan["allocations"][0]["ad_variant_id"], "ad_09")
+        metrics_by_ad = {item["ad_variant_id"]: item for item in plan["decision_metrics"]}
+        self.assertEqual(metrics_by_ad["ad_09"]["primary"]["value"], 192.0)
+        self.assertEqual(metrics_by_ad["ad_11"]["primary"]["value"], 175.0)
         self.assertEqual(DecisionEngine._parse_signed_unit_contributions(request["question"], request["as_of"]), {"ad_09": 22.0, "ad_11": 25.0})
         self.assertEqual(
             DecisionEngine._parse_signed_unit_contributions(request["question"], "2026-12-14"),
