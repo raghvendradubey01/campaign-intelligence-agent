@@ -222,6 +222,19 @@ class DecisionEngineTests(unittest.TestCase):
         self.assertIn("football-season first-app-session explainer", rec["proposed_change"])
         self.assertIn("ad_64", {item["source_id"] for item in plan["evidence_refs"]})
 
+
+    def test_creative_recommendation_filter_keeps_only_funded_specific_amul_asset(self):
+        recommendations = [
+            {"ad_variant_id": "ad_188", "element": "Panchvati storefront image and crop"},
+            {"ad_variant_id": "ad_71", "element": "Panchvati storefront image and crop"},
+            {"ad_variant_id": "ad_188", "element": "placement-required creative cue"},
+            {"ad_variant_id": "ad_188", "element": "Panchvati storefront image and crop"},
+        ]
+        filtered = DecisionEngine._filter_creative_recommendations(recommendations, {"ad_188"})
+        self.assertEqual(len(filtered), 1)
+        self.assertEqual(filtered[0]["ad_variant_id"], "ad_188")
+        self.assertEqual(filtered[0]["element"], "Panchvati storefront image and crop")
+
     def test_net_value_prefers_higher_net_contribution_per_spend(self):
         request = {
             "case_id": "case_net",
